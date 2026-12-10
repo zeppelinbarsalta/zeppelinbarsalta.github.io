@@ -224,6 +224,7 @@ const I={
   proto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
   regla:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
   ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
+  sug:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
   aus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5h6"/></svg>',
   back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
   chev:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
@@ -278,6 +279,7 @@ function vHome(){
   const regTag = REG.estado==='aceptado' ? {tag:'Aceptado',cls:'g'} : REG.estado==='pendiente' ? {tag:'Pendiente',cls:'r'} : {};
   const info=[
     tile({nm:'Ausencias', ds:'Pedí un día o avisá una falta.', ico:I.aus, hash:'ausencias'}, Object.assign({on:true}, ausTag())),
+    tile({nm:'Sugerencias', ds:'Ideas, problemas y reconocimientos para Fernando.', ico:I.sug, hash:'sugerencias'}, Object.assign({on:true}, sugTag())),
     tile({nm:'Mi puesto', ds:'', ico:I.manual, hash:'manual'}, {on:true, ds: misSec.length ? 'Manual de '+misSec[0].nombre.toLowerCase()+' y del resto de los puestos.' : 'Manual de procedimientos de cada puesto.'}),
     tile({nm:'Protocolos', ds:'Cumpleaños y descorche, paso a paso.', ico:I.proto, hash:'protocolos'}, {on:true}),
     tile({nm:'Reglamento', ds:'Reglamento interno del personal.', ico:I.regla, hash:'reglamento'}, Object.assign({on:true}, regTag)),
@@ -673,6 +675,135 @@ document.addEventListener('change', async e=>{
   }catch(err){ if(err.message!=='sesion') toast(err.message||'No se pudo subir.'); lab.firstChild.textContent=txt; inp.value=''; }
 });
 
+/* ===================== SUGERENCIAS ===================== */
+const SUG_TIPOS={
+  sugerencia:{nm:'Sugerencia', ds:'Algo que se puede hacer mejor'},
+  problema:{nm:'Problema', ds:'Algo que viste que no funciona'},
+  idea:{nm:'Idea nueva', ds:'Algo que hoy no hacemos'},
+  reconocimiento:{nm:'Reconocer', ds:'Un compañero que se lució'}
+};
+const SUG_CATS={atencion:'Atención al cliente', barra:'Barra y tragos', cocina:'Cocina', musica:'Música y ambiente', organizacion:'Organización y turnos', limpieza:'Limpieza y mantenimiento', seguridad:'Seguridad', otro:'Otro'};
+const SUG_URG={espera:'Puede esperar', semana:'Esta semana', urgente:'Urgente'};
+const SUG_EST={recibida:['Recibida','o'], evaluacion:['En evaluación','o'], implementa:['Se implementa','g'], no:['No por ahora','r']};
+let SUGR=null;   // {items, nuevas, adminPend}
+
+async function cargarSugResumen(){
+  try{ const j=await apiAus('sug_mias'); if(j&&j.ok){ SUGR=j; const v=(location.hash.slice(1)||'').split('/')[0]; if(!v) vHome(); } }catch(e){}
+}
+function sugTag(){
+  if(!SUGR) return {};
+  if(esAdmin() && SUGR.adminPend) return {tag:SUGR.adminPend+(SUGR.adminPend===1?' nueva':' nuevas'), cls:'o'};
+  if(SUGR.nuevas) return {tag:'Respuesta nueva', cls:'g'};
+  return {};
+}
+function sugTitulo(s){ return s.tipo==='reconocimiento' ? 'Reconocimiento a '+(s.companero||'un compañero') : ((SUG_TIPOS[s.tipo]||{}).nm||s.tipo)+' · '+(SUG_CATS[s.categoria]||s.categoria||''); }
+function sugItem(s, admin){
+  const [en,cls]=SUG_EST[s.estado]||[s.estado,''];
+  const info=[];
+  if(admin) info.push(esc(fechaAR(s.creado))+(s.tipo!=='reconocimiento'?' · '+esc(SUG_URG[s.urgencia]||s.urgencia):''));
+  else info.push('Enviada el '+esc(fechaAR(s.creado)));
+  const resp = s.respuesta ? `<div class="nota" style="margin-top:8px"><b style="font-family:Oswald">Fernando:</b> ${esc(s.respuesta)}</div>` : '';
+  const acts = admin ? `<div class="acts">
+      ${s.estado!=='evaluacion'?`<button data-sact="evaluacion" data-id="${esc(s.id)}">En evaluación</button>`:''}
+      ${s.estado!=='implementa'?`<button class="si" data-sact="implementa" data-id="${esc(s.id)}">${s.tipo==='reconocimiento'?'Gracias / visto':'Se implementa'}</button>`:''}
+      ${s.estado!=='no'&&s.tipo!=='reconocimiento'?`<button class="no2" data-sact="no" data-id="${esc(s.id)}">No por ahora</button>`:''}
+    </div>` : '';
+  const urg = admin && s.urgencia==='urgente' && s.estado==='recibida' ? '<span class="tag r" style="position:static;margin-left:6px">Urgente</span>' : '';
+  return `<div class="sol"><div class="h"><span class="t">${admin?esc(s.nombre)+': ':''}${esc(sugTitulo(s))}</span>${urg}<span class="tag ${cls}">${esc(en)}</span></div>
+    ${admin&&s.puesto?`<div class="f">${esc(s.puesto)}</div>`:''}
+    <div class="d">${esc(s.texto)}</div>${s.porque?`<div class="d" style="color:var(--muted)">Por qué: ${esc(s.porque)}</div>`:''}
+    <div class="c">${info.join('<br>')}</div>${resp}${acts}</div>`;
+}
+
+/* --- inicio --- */
+async function vSug(){
+  $('#view').innerHTML = cabecera('Sugerencias','Ideas, problemas y reconocimientos para Fernando') + `
+    <div class="opts"><a class="opt" href="#sugerencias/nueva"><b>Mandar una sugerencia</b><small>Va con tu nombre y la lee solo Fernando. Te responde por acá.</small></a></div>
+    ${esAdmin()?`<a class="banner" href="#sugerencias/panel">${I.sug}<div><b>Panel de sugerencias</b><br><span id="sAdmTxt">Leé y respondé lo que manda el equipo.</span></div></a>`:''}
+    <h2>Mis sugerencias</h2><div id="smias"><span class="mut">Cargando…</span></div>`;
+  try{
+    const j=await apiAus('sug_mias'); if(!$('#smias')) return;
+    if(!j||!j.ok) throw new Error((j&&j.error)||'');
+    if(esAdmin() && $('#sAdmTxt')) $('#sAdmTxt').textContent = j.adminPend ? `Tenés ${j.adminPend} ${j.adminPend===1?'sugerencia nueva':'sugerencias nuevas'}.` : 'No hay sugerencias nuevas.';
+    $('#smias').innerHTML = j.items.length ? j.items.map(s=>sugItem(s,false)).join('') : '<div class="pend">Todavía no mandaste ninguna. Si ves algo que se puede mejorar, este es el lugar.</div>';
+    SUGR=j;
+    if(j.nuevas){ apiAus('sug_visto').then(()=>{ if(SUGR) SUGR.nuevas=0; }).catch(()=>{}); }
+  }catch(e){ if(e.message!=='sesion' && $('#smias')) $('#smias').innerHTML='<div class="msg err">No se pudieron cargar tus sugerencias. Revisá la conexión.</div>'; }
+}
+
+/* --- formulario --- */
+function vSugNueva(){
+  const F={tipo:'sugerencia', categoria:'', companero:'', texto:'', porque:'', urgencia:'espera'};
+  $('#view').innerHTML = cabecera('Nueva sugerencia','Va con tu nombre. La lee solo Fernando','sugerencias') + `
+    <div class="frm">
+      <span class="fl">Qué querés mandar</span>
+      <div class="seg" id="sTipos">${Object.entries(SUG_TIPOS).map(([k,t])=>`<button type="button" data-t="${k}"><b>${t.nm}</b><small>${t.ds}</small></button>`).join('')}</div>
+      <div id="sbCat" class="frm"><span class="fl">Sobre qué</span><div class="chips" id="sCats" style="margin:0">${Object.entries(SUG_CATS).map(([k,t])=>`<button type="button" class="chip" data-c="${k}">${t}</button>`).join('')}</div></div>
+      <div id="sbComp" class="frm" hidden><label for="sComp">¿A quién?</label><input type="text" id="sComp" placeholder="Nombre del compañero"></div>
+      <label for="sTxt" id="lTxt">Qué proponés o qué pasó</label>
+      <textarea id="sTxt" placeholder="Contalo con tus palabras. Si es algo que pasó, decí cuándo y dónde."></textarea>
+      <div id="sbPq" class="frm"><label for="sPq">Por qué es importante (opcional)</label><textarea id="sPq" style="min-height:64px" placeholder="Qué mejoraría: para los clientes, para el equipo, para el bar"></textarea></div>
+      <div id="sbUrg" class="frm"><span class="fl">Urgencia</span><div class="chips" id="sUrg" style="margin:0">${Object.entries(SUG_URG).map(([k,t])=>`<button type="button" class="chip" data-u="${k}">${t}</button>`).join('')}</div></div>
+      <div id="sMsg" class="msg"></div>
+      <button class="btnz" id="sEnviar" type="button" disabled>Enviar</button>
+    </div>`;
+  const pintar=()=>{
+    const reco=F.tipo==='reconocimiento';
+    document.querySelectorAll('#sTipos button').forEach(b=>b.classList.toggle('on', b.dataset.t===F.tipo));
+    document.querySelectorAll('#sCats .chip').forEach(b=>b.classList.toggle('on', b.dataset.c===F.categoria));
+    document.querySelectorAll('#sUrg .chip').forEach(b=>b.classList.toggle('on', b.dataset.u===F.urgencia));
+    $('#sbCat').hidden=reco; $('#sbPq').hidden=reco; $('#sbUrg').hidden=reco; $('#sbComp').hidden=!reco;
+    $('#lTxt').textContent = reco ? '¿Qué hizo bien?' : F.tipo==='problema' ? 'Qué pasó' : 'Qué proponés';
+    const ok = F.texto.trim().length>=10 && (reco ? F.companero.trim().length>=2 : !!F.categoria);
+    $('#sEnviar').disabled=!ok;
+  };
+  $('#sTipos').onclick=e=>{ const b=e.target.closest('button'); if(b){ F.tipo=b.dataset.t; pintar(); } };
+  $('#sCats').onclick=e=>{ const b=e.target.closest('[data-c]'); if(b){ F.categoria=b.dataset.c; pintar(); } };
+  $('#sUrg').onclick=e=>{ const b=e.target.closest('[data-u]'); if(b){ F.urgencia=b.dataset.u; pintar(); } };
+  [['#sComp','companero'],['#sTxt','texto'],['#sPq','porque']].forEach(([id,k])=>$(id).addEventListener('input',e=>{ F[k]=e.target.value; pintar(); }));
+  $('#sEnviar').onclick=async ()=>{
+    const b=$('#sEnviar'), m=$('#sMsg'); b.disabled=true; b.textContent='ENVIANDO…';
+    try{
+      const j=await apiAus('sug_crear', F);
+      if(j&&j.ok){ toast('¡Gracias! Le llegó a Fernando.'); location.hash='sugerencias'; return; }
+      m.textContent=(j&&j.error)||'No se pudo enviar.'; m.className='msg err';
+    }catch(e){ if(e.message!=='sesion'){ m.textContent='No se pudo conectar. Probá de nuevo.'; m.className='msg err'; } }
+    b.disabled=false; b.textContent='Enviar';
+  };
+  pintar();
+}
+
+/* --- panel de Fernando --- */
+let SUG_FILTRO='nuevas';
+function vSugPanel(){
+  if(!esAdmin()){ location.hash='sugerencias'; return; }
+  $('#view').innerHTML = cabecera('Panel de sugerencias','Solo lo ves vos','sugerencias') + `<div id="span"><span class="mut">Cargando…</span></div>`;
+  pintarSugPanel();
+}
+async function pintarSugPanel(){
+  let j; try{ j=await apiAus('sug_panel'); }catch(e){ return; }
+  const box=$('#span'); if(!box) return;
+  if(!j||!j.ok){ box.innerHTML=`<div class="msg err">${esc((j&&j.error)||'No se pudo cargar el panel.')}</div>`; return; }
+  const F={nuevas:s=>s.estado==='recibida', evaluacion:s=>s.estado==='evaluacion', resueltas:s=>s.estado==='implementa'||s.estado==='no', reco:s=>s.tipo==='reconocimiento', todas:()=>true};
+  const NM={nuevas:'Nuevas', evaluacion:'En evaluación', resueltas:'Resueltas', reco:'Reconocimientos', todas:'Todas'};
+  const n=k=>j.items.filter(F[k]).length;
+  const lista=j.items.filter(F[SUG_FILTRO]).sort((a,b)=> SUG_FILTRO==='nuevas' ? ((b.urgencia==='urgente')-(a.urgencia==='urgente')) : 0);
+  box.innerHTML = `<div class="chips" id="sFil">${Object.keys(F).map(k=>`<button type="button" class="chip ${k===SUG_FILTRO?'on':''}" data-f="${k}">${NM[k]} · ${n(k)}</button>`).join('')}</div>
+    ${lista.length ? lista.map(s=>sugItem(s,true)).join('') : '<div class="pend">No hay nada en esta lista.</div>'}`;
+  $('#sFil').onclick=e=>{ const b=e.target.closest('[data-f]'); if(b){ SUG_FILTRO=b.dataset.f; pintarSugPanel(); } };
+}
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('[data-sact]'); if(!b || !SES) return;
+  const estado=b.dataset.sact;
+  const preg={evaluacion:'Respuesta para la persona (opcional). Ej.: «Lo estoy viendo, te aviso».', implementa:'Respuesta para la persona (opcional). Ej.: «Buena idea, arrancamos el viernes».', no:'¿Por qué no por ahora? (lo ve la persona)'}[estado];
+  const respuesta=prompt(preg); if(respuesta===null) return;
+  b.disabled=true;
+  try{
+    const j=await apiAus('sug_resolver',{id:b.dataset.id, estado, respuesta:respuesta.trim()});
+    toast(j&&j.ok?'Listo, quedó respondida.':(j&&j.error)||'No se pudo guardar.'); pintarSugPanel(); cargarSugResumen();
+  }catch(err){ if(err.message!=='sesion') toast('No se pudo conectar. Probá de nuevo.'); b.disabled=false; }
+});
+
 /* ===================== ROUTER / SESIÓN ===================== */
 function route(){
   if(!SES) return;
@@ -682,14 +813,15 @@ function route(){
   else if(v==='protocolo') vProtocolo(a,b);
   else if(v==='reglamento') vReglamento();
   else if(v==='ausencias'){ if(a==='pedir') vAusPedir(); else if(a==='avisar') vAusAvisar(); else if(a==='panel') vAusPanel(); else vAus(); }
+  else if(v==='sugerencias'){ if(a==='nueva') vSugNueva(); else if(a==='panel') vSugPanel(); else vSug(); }
   else vHome();
 }
 window.addEventListener('hashchange',()=>{ route(); window.scrollTo(0,0); });
 
 function pintarQuien(){ const u=SES.usuario||{}; $('#quien').textContent=((u.nombre||'')+' '+(u.apellido||'')).trim()+(u.rol?' · '+u.rol:''); }
-function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); }
+function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); }
 function mostrarLogin(msg){ $('#app').style.display='none'; $('#login').style.display='flex'; $('#lErr').textContent=msg||''; setTimeout(()=>$('#lDni').focus(),50); }
-function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; mostrarLogin(''); }
+function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; mostrarLogin(''); }
 
 $('#lForm').addEventListener('submit', async ev=>{
   ev.preventDefault();
