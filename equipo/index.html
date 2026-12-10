@@ -226,6 +226,7 @@ const I={
   regla:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
   ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
   sug:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
+  uni:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/></svg>',
   aus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5h6"/></svg>',
   pos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M14 9h4M14 13h4"/></svg>',
   back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
@@ -282,6 +283,7 @@ function vHome(){
   const info=[
     tile({nm:'Ausencias', ds:'Pedí un día o avisá una falta.', ico:I.aus, hash:'ausencias'}, Object.assign({on:true}, ausTag())),
     tile({nm:'Sugerencias', ds:'Ideas, problemas y reconocimientos para la gerencia.', ico:I.sug, hash:'sugerencias'}, Object.assign({on:true}, sugTag())),
+    tile({nm:'Uniformes', ds:'Cargá tus talles para la compra de uniformes.', ico:I.uni, hash:'uniformes'}, Object.assign({on:true}, uniTag())),
     tile({nm:'Mi puesto', ds:'', ico:I.manual, hash:'manual'}, {on:true, ds: misSec.length ? 'Manual de '+misSec[0].nombre.toLowerCase()+' y del resto de los puestos.' : 'Manual de procedimientos de cada puesto.'}),
     tile({nm:'Protocolos', ds:'Cumpleaños y descorche, paso a paso.', ico:I.proto, hash:'protocolos'}, {on:true}),
     tile({nm:'Reglamento', ds:'Reglamento interno del personal.', ico:I.regla, hash:'reglamento'}, Object.assign({on:true}, regTag)),
@@ -981,6 +983,120 @@ function vPosNuevo(){
   pintar();
 }
 
+/* ===================== UNIFORMES ===================== */
+const UNI_PRENDAS={
+  remera:{nm:'Remera / chomba', talles:['XS','S','M','L','XL','XXL','XXXL'], corte:true},
+  camisa:{nm:'Camisa', talles:['XS','S','M','L','XL','XXL','XXXL'], corte:true},
+  pantalon:{nm:'Pantalón', talles:['36','38','40','42','44','46','48','50','52','54','56'], corte:true},
+  delantal:{nm:'Delantal', talles:['Único','S','M','L','XL'], corte:false}
+};
+let UNIR=null;   // {puesto, prendas, mio}
+
+async function cargarUniResumen(){
+  try{ const j=await apiAus('uni_mio'); if(j&&j.ok){ UNIR=j; const v=(location.hash.slice(1)||'').split('/')[0]; if(!v) vHome(); } }catch(e){}
+}
+function uniTag(){
+  if(!UNIR) return {};
+  if(UNIR.mio) return {tag:'Cargado', cls:'g'};
+  if((UNIR.prendas||[]).length) return {tag:'Pendiente', cls:'r'};
+  return {};
+}
+const uniTxt=v=> v ? (v.corte?v.corte+' · ':'')+v.talle : '—';
+
+/* --- formulario del empleado --- */
+async function vUni(){
+  $('#view').innerHTML = cabecera('Uniformes','Cargá tus talles para la compra de uniformes') + `
+    ${esAdmin()?`<a class="banner" href="#uniformes/panel">${I.uni}<div><b>Panel de uniformes</b><br>Totales para el proveedor, lista por persona y prendas por puesto.</div></a>`:''}
+    <div id="uform"><span class="mut">Cargando…</span></div>`;
+  let j; try{ j=await apiAus('uni_mio'); }catch(e){ return; }
+  const box=$('#uform'); if(!box) return;
+  if(!j||!j.ok){ box.innerHTML=`<div class="msg err">${esc((j&&j.error)||'No se pudo cargar.')}</div>`; return; }
+  UNIR=j;
+  if(!j.prendas.length){ box.innerHTML=`<div class="pend">Tu puesto${j.puesto?' ('+esc(j.puesto)+')':''} todavía no tiene uniforme asignado. Consultá con la gerencia.</div>`; return; }
+  const F={prendas:{}, obs:(j.mio&&j.mio.obs)||''};
+  j.prendas.forEach(p=>{ const v=j.mio&&j.mio.prendas[p]; F.prendas[p]={talle:(v&&v.talle)||'', corte:(v&&v.corte)||''}; });
+  box.innerHTML = `
+    ${j.mio?`<div class="msg ok">Ya cargaste tus talles el ${esc(fechaAR(j.mio.actualizado))}. Si algo cambió, corregilo y guardá de nuevo.</div>`:''}
+    <p class="mut" style="margin:12px 0 0">Puesto: <b style="color:var(--txt)">${esc(j.puesto)}</b>. Estas son las prendas de tu puesto.</p>
+    <div class="frm">
+      ${j.prendas.filter(p=>UNI_PRENDAS[p]).map(p=>{ const d=UNI_PRENDAS[p]; return `
+        <div class="sol" style="margin-top:14px">
+          <div class="h"><span class="t">${esc(d.nm)}</span></div>
+          ${d.corte?`<div class="chips" style="margin:10px 0 6px" data-p="${p}" data-k="corte">${['Hombre','Mujer'].map(c=>`<button type="button" class="chip" data-v="${c}">${c}</button>`).join('')}</div>`:''}
+          <div class="chips" style="margin:${d.corte?'4px':'10px'} 0 0" data-p="${p}" data-k="talle">${d.talles.map(t=>`<button type="button" class="chip" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        </div>`; }).join('')}
+      <label for="uObs">Aclaraciones (opcional)</label>
+      <input type="text" id="uObs" placeholder="Ej.: entre M y L, prefiero L" value="${esc(F.obs)}">
+      <div class="nota" style="margin-top:12px">Si dudás, mirá la etiqueta de una prenda que te quede bien. Para pantalón el talle es numérico (cintura).</div>
+      <div id="uMsg" class="msg"></div>
+      <button class="btnz" id="uGuardar" type="button" disabled>Guardar talles</button>
+    </div>`;
+  const pintar=()=>{
+    document.querySelectorAll('.chips[data-p]').forEach(g=>{ const val=F.prendas[g.dataset.p][g.dataset.k]; g.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on', b.dataset.v===val)); });
+    $('#uGuardar').disabled = !Object.keys(F.prendas).every(p=>{ const d=UNI_PRENDAS[p]; return !d || (F.prendas[p].talle && (!d.corte || F.prendas[p].corte)); });
+  };
+  box.onclick=e=>{ const b=e.target.closest('.chips[data-p] .chip'); if(!b) return; const g=b.parentElement; F.prendas[g.dataset.p][g.dataset.k]=b.dataset.v; pintar(); };
+  $('#uObs').addEventListener('input',e=>{ F.obs=e.target.value; });
+  $('#uGuardar').onclick=async ()=>{
+    const b=$('#uGuardar'), m=$('#uMsg'); b.disabled=true; b.textContent='GUARDANDO…';
+    try{
+      const r=await apiAus('uni_guardar', F);
+      if(r&&r.ok){ toast('Listo, tus talles quedaron guardados.'); cargarUniResumen(); location.hash=''; return; }
+      m.textContent=(r&&r.error)||'No se pudo guardar.'; m.className='msg err';
+    }catch(e){ if(e.message!=='sesion'){ m.textContent='No se pudo conectar. Probá de nuevo.'; m.className='msg err'; } }
+    b.disabled=false; b.textContent='Guardar talles';
+  };
+  pintar();
+}
+
+/* --- panel de gerencia --- */
+let UNI_TAB='totales';
+function vUniPanel(){
+  if(!esAdmin()){ location.hash='uniformes'; return; }
+  $('#view').innerHTML = cabecera('Panel de uniformes','Solo lo ves vos','uniformes') + `<div id="upan"><span class="mut">Cargando…</span></div>`;
+  pintarUniPanel();
+}
+async function pintarUniPanel(){
+  let j; try{ j=await apiAus('uni_panel'); }catch(e){ return; }
+  const box=$('#upan'); if(!box) return;
+  if(!j||!j.ok){ box.innerHTML=`<div class="msg err">${esc((j&&j.error)||'No se pudo cargar el panel.')}</div>`; return; }
+  const P=j.prendas||UNI_PRENDAS;
+  const tabs={totales:'Totales', personas:'Por persona · '+j.personas.length, puestos:'Prendas por puesto'};
+  let cuerpo='';
+  if(UNI_TAB==='totales'){
+    const orden=(p,k)=>{ const i=k.indexOf(' · '); const c=i>=0?k.slice(0,i):'', t=i>=0?k.slice(i+3):k; return [c, P[p].talles.indexOf(t)]; };
+    const bloques=Object.keys(P).map(p=>{
+      const ks=Object.keys(j.totales[p]||{}).sort((a,b)=>{ const A=orden(p,a), B=orden(p,b); return A[0].localeCompare(B[0])||A[1]-B[1]; });
+      if(!ks.length) return '';
+      const n=ks.reduce((s,k)=>s+j.totales[p][k],0);
+      return `<div class="dia"><div class="dh">${esc(P[p].nm)}<span>${n} en total</span></div>${ks.map(k=>`<div class="dl">${esc(k)} <span class="mut" style="float:right">${j.totales[p][k]}</span></div>`).join('')}</div>`;
+    }).join('');
+    cuerpo = bloques ? bloques+`<button class="btnz" id="uCopiar" type="button">Copiar pedido para el proveedor</button>` : '<div class="pend">Todavía nadie cargó sus talles.</div>';
+  } else if(UNI_TAB==='personas'){
+    cuerpo = j.personas.length ? j.personas.map(f=>`<div class="sol"><div class="h"><span class="t">${esc(f.nombre)}</span><span class="tag" style="position:static">${esc(f.puesto)}</span></div>
+      <div class="d">${Object.keys(f.prendas).map(p=>`${esc((P[p]||{}).nm||p)}: <b>${esc(uniTxt(f.prendas[p]))}</b>`).join('<br>')}</div>
+      ${f.obs?`<div class="c">Aclaración: ${esc(f.obs)}</div>`:''}<div class="c">Cargado el ${esc(fechaAR(f.actualizado))}</div></div>`).join('') : '<div class="pend">Todavía nadie cargó sus talles.</div>';
+  } else {
+    const puestos=[...new Set(Object.keys(j.mapa).concat(Object.keys(C.PUESTO_MANUAL||{})))];
+    cuerpo = `<p class="mut" style="margin:0 0 10px">Marcá qué prendas lleva cada puesto. Cada empleado ve solo las de su puesto.</p>
+      <div style="overflow-x:auto"><table class="rtab" id="uMapa"><tr><td></td>${Object.keys(P).map(p=>`<td style="text-align:center;font:600 11px Oswald;color:var(--muted)">${esc(P[p].nm)}</td>`).join('')}</tr>
+      ${puestos.map(pu=>`<tr><td>${esc(pu)}</td>${Object.keys(P).map(p=>`<td style="text-align:center"><input type="checkbox" class="chk" style="width:20px;height:20px;accent-color:var(--zepp)" data-pu="${esc(pu)}" data-p="${p}" ${(j.mapa[pu]||[]).includes(p)?'checked':''}></td>`).join('')}</tr>`).join('')}</table></div>
+      <button class="btnz" id="uMapaG" type="button">Guardar prendas por puesto</button>`;
+  }
+  box.innerHTML = `<div class="chips" id="uTabs">${Object.keys(tabs).map(k=>`<button type="button" class="chip ${k===UNI_TAB?'on':''}" data-t="${k}">${tabs[k]}</button>`).join('')}</div>${cuerpo}`;
+  $('#uTabs').onclick=e=>{ const b=e.target.closest('[data-t]'); if(b){ UNI_TAB=b.dataset.t; pintarUniPanel(); } };
+  if($('#uCopiar')) $('#uCopiar').onclick=async ()=>{
+    const txt='Pedido de uniformes · Zeppelin Bar\n\n'+Object.keys(P).map(p=>{ const t=j.totales[p]||{}; const ks=Object.keys(t); if(!ks.length) return ''; return P[p].nm.toUpperCase()+'\n'+ks.sort().map(k=>'  '+k+': '+t[k]).join('\n'); }).filter(Boolean).join('\n\n');
+    try{ await navigator.clipboard.writeText(txt); toast('Copiado. Pegalo en el WhatsApp del proveedor.'); }catch(e){ toast('No se pudo copiar.'); }
+  };
+  if($('#uMapaG')) $('#uMapaG').onclick=async ()=>{
+    const mapa={}; document.querySelectorAll('#uMapa input[data-pu]').forEach(i=>{ (mapa[i.dataset.pu]=mapa[i.dataset.pu]||[]); if(i.checked) mapa[i.dataset.pu].push(i.dataset.p); });
+    const b=$('#uMapaG'); b.disabled=true;
+    try{ const r=await apiAus('uni_mapa',{mapa}); toast(r&&r.ok?'Guardado.':(r&&r.error)||'No se pudo guardar.'); }catch(e){ if(e.message!=='sesion') toast('No se pudo conectar.'); }
+    b.disabled=false;
+  };
+}
+
 /* ===================== ROUTER / SESIÓN ===================== */
 function route(){
   if(!SES) return;
@@ -992,14 +1108,15 @@ function route(){
   else if(v==='ausencias'){ if(a==='pedir') vAusPedir(); else if(a==='avisar') vAusAvisar(); else if(a==='panel') vAusPanel(); else vAus(); }
   else if(v==='postulantes'){ if(a==='nuevo') vPosNuevo(); else if(a==='ver') vPosVer(b); else vPos(); }
   else if(v==='sugerencias'){ if(a==='nueva') vSugNueva(); else if(a==='panel') vSugPanel(); else vSug(); }
+  else if(v==='uniformes'){ if(a==='panel') vUniPanel(); else vUni(); }
   else vHome();
 }
 window.addEventListener('hashchange',()=>{ route(); window.scrollTo(0,0); });
 
 function pintarQuien(){ const u=SES.usuario||{}; $('#quien').textContent=((u.nombre||'')+' '+(u.apellido||'')).trim()+(u.rol?' · '+u.rol:''); }
-function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); cargarPosResumen(); }
+function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); cargarPosResumen(); cargarUniResumen(); }
 function mostrarLogin(msg){ $('#app').style.display='none'; $('#login').style.display='flex'; $('#lErr').textContent=msg||''; setTimeout(()=>$('#lDni').focus(),50); }
-function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; POSR=null; POS_ITEMS=null; mostrarLogin(''); }
+function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; POSR=null; POS_ITEMS=null; UNIR=null; mostrarLogin(''); }
 
 $('#lForm').addEventListener('submit', async ev=>{
   ev.preventDefault();
