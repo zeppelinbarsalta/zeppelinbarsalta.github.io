@@ -279,7 +279,7 @@ function vHome(){
   const regTag = REG.estado==='aceptado' ? {tag:'Aceptado',cls:'g'} : REG.estado==='pendiente' ? {tag:'Pendiente',cls:'r'} : {};
   const info=[
     tile({nm:'Ausencias', ds:'Pedí un día o avisá una falta.', ico:I.aus, hash:'ausencias'}, Object.assign({on:true}, ausTag())),
-    tile({nm:'Sugerencias', ds:'Ideas, problemas y reconocimientos para Fernando.', ico:I.sug, hash:'sugerencias'}, Object.assign({on:true}, sugTag())),
+    tile({nm:'Sugerencias', ds:'Ideas, problemas y reconocimientos para la gerencia.', ico:I.sug, hash:'sugerencias'}, Object.assign({on:true}, sugTag())),
     tile({nm:'Mi puesto', ds:'', ico:I.manual, hash:'manual'}, {on:true, ds: misSec.length ? 'Manual de '+misSec[0].nombre.toLowerCase()+' y del resto de los puestos.' : 'Manual de procedimientos de cada puesto.'}),
     tile({nm:'Protocolos', ds:'Cumpleaños y descorche, paso a paso.', ico:I.proto, hash:'protocolos'}, {on:true}),
     tile({nm:'Reglamento', ds:'Reglamento interno del personal.', ico:I.regla, hash:'reglamento'}, Object.assign({on:true}, regTag)),
@@ -702,7 +702,7 @@ function sugItem(s, admin){
   const info=[];
   if(admin) info.push(esc(fechaAR(s.creado))+(s.tipo!=='reconocimiento'?' · '+esc(SUG_URG[s.urgencia]||s.urgencia):''));
   else info.push('Enviada el '+esc(fechaAR(s.creado)));
-  const resp = s.respuesta ? `<div class="nota" style="margin-top:8px"><b style="font-family:Oswald">Fernando:</b> ${esc(s.respuesta)}</div>` : '';
+  const resp = s.respuesta ? `<div class="nota" style="margin-top:8px"><b style="font-family:Oswald">Gerencia:</b> ${esc(s.respuesta)}</div>` : '';
   const acts = admin ? `<div class="acts">
       ${s.estado!=='evaluacion'?`<button data-sact="evaluacion" data-id="${esc(s.id)}">En evaluación</button>`:''}
       ${s.estado!=='implementa'?`<button class="si" data-sact="implementa" data-id="${esc(s.id)}">${s.tipo==='reconocimiento'?'Gracias / visto':'Se implementa'}</button>`:''}
@@ -717,8 +717,8 @@ function sugItem(s, admin){
 
 /* --- inicio --- */
 async function vSug(){
-  $('#view').innerHTML = cabecera('Sugerencias','Ideas, problemas y reconocimientos para Fernando') + `
-    <div class="opts"><a class="opt" href="#sugerencias/nueva"><b>Mandar una sugerencia</b><small>Va con tu nombre y la lee solo Fernando. Te responde por acá.</small></a></div>
+  $('#view').innerHTML = cabecera('Sugerencias','Ideas, problemas y reconocimientos para la gerencia') + `
+    <div class="opts"><a class="opt" href="#sugerencias/nueva"><b>Mandar una sugerencia</b><small>Va con tu nombre y la lee solo la gerencia. Te responden por acá.</small></a></div>
     ${esAdmin()?`<a class="banner" href="#sugerencias/panel">${I.sug}<div><b>Panel de sugerencias</b><br><span id="sAdmTxt">Leé y respondé lo que manda el equipo.</span></div></a>`:''}
     <h2>Mis sugerencias</h2><div id="smias"><span class="mut">Cargando…</span></div>`;
   try{
@@ -734,7 +734,7 @@ async function vSug(){
 /* --- formulario --- */
 function vSugNueva(){
   const F={tipo:'sugerencia', categoria:'', companero:'', texto:'', porque:'', urgencia:'espera'};
-  $('#view').innerHTML = cabecera('Nueva sugerencia','Va con tu nombre. La lee solo Fernando','sugerencias') + `
+  $('#view').innerHTML = cabecera('Nueva sugerencia','Va con tu nombre. La lee solo la gerencia','sugerencias') + `
     <div class="frm">
       <span class="fl">Qué querés mandar</span>
       <div class="seg" id="sTipos">${Object.entries(SUG_TIPOS).map(([k,t])=>`<button type="button" data-t="${k}"><b>${t.nm}</b><small>${t.ds}</small></button>`).join('')}</div>
@@ -765,7 +765,7 @@ function vSugNueva(){
     const b=$('#sEnviar'), m=$('#sMsg'); b.disabled=true; b.textContent='ENVIANDO…';
     try{
       const j=await apiAus('sug_crear', F);
-      if(j&&j.ok){ toast('¡Gracias! Le llegó a Fernando.'); location.hash='sugerencias'; return; }
+      if(j&&j.ok){ toast('¡Gracias! Le llegó a la gerencia.'); location.hash='sugerencias'; return; }
       m.textContent=(j&&j.error)||'No se pudo enviar.'; m.className='msg err';
     }catch(e){ if(e.message!=='sesion'){ m.textContent='No se pudo conectar. Probá de nuevo.'; m.className='msg err'; } }
     b.disabled=false; b.textContent='Enviar';
@@ -773,7 +773,7 @@ function vSugNueva(){
   pintar();
 }
 
-/* --- panel de Fernando --- */
+/* --- panel de gerencia --- */
 let SUG_FILTRO='nuevas';
 function vSugPanel(){
   if(!esAdmin()){ location.hash='sugerencias'; return; }
