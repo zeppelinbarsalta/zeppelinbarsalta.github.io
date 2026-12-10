@@ -211,6 +211,7 @@ ul.it li:before{content:'';position:absolute;left:4px;top:15px;width:7px;height:
 <script>
 const ACCESOS_URL='https://script.google.com/macros/s/AKfycbyRC8Y2pb1eU7g8nvEmMrTIVS5V23YVa3Hcj6z77jS3UkWVWxiRInAhFJuaD3tnDGv8/exec';
 const API_URL='https://script.google.com/macros/s/AKfycbww3YDOpbsU-YjTmxzGwZZFswKt7Odavmx4O0kP8cOBrAbYHShu8jSGsG8bhqemY89c/exec'; // backend de la Maestra (proveedores + reglamento)
+const POS_URL='https://script.google.com/macros/s/AKfycbwPtjtElHz5VUL9QR6QZKEqCoGpQBRbHg9ut58gSssbsSyc8mO2Tdc3pSGavYG_CQZyTw/exec'; // backend de Postulantes (Apps Script "Zeppelin Postulantes")
 const LS_SES='zpp_sesion';
 const C=window.ZEP_CONTENIDO;
 
@@ -226,6 +227,7 @@ const I={
   ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
   sug:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>',
   aus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15.5h6"/></svg>',
+  pos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7M14 9h4M14 13h4"/></svg>',
   back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
   chev:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   go:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>'
@@ -294,6 +296,7 @@ function vHome(){
     <div class="grid">${SISTEMAS.map(s=>{ const st=s.ver(a); return tile(s, st.on?Object.assign({},st,{cls:st.o?'o':''}):{on:false,tag:'Sin acceso',msg:'No tenés acceso a '+s.nm+'. Pedíselo a Fernando.'}); }).join('')}</div>
     <h2>Información</h2>
     <div class="grid">${info}</div>
+    ${esAdmin()?`<h2>Gerencia</h2><div class="grid">${tile({nm:'Postulantes', ds:'CV recibidos: web, mail, WhatsApp, Instagram y en mano.', ico:I.pos, hash:'postulantes'}, Object.assign({on:true}, posTag()))}</div>`:''}
     <div class="foot">¿Te falta un acceso? Pedíselo a Fernando.</div>`;
   document.querySelectorAll('.tile.off').forEach(el=>el.addEventListener('click',()=>toast(el.dataset.msg)));
 }
@@ -804,6 +807,180 @@ document.addEventListener('click', async e=>{
   }catch(err){ if(err.message!=='sesion') toast('No se pudo conectar. Probá de nuevo.'); b.disabled=false; }
 });
 
+/* ===================== POSTULANTES (solo gerencia) ===================== */
+const POS_EST={nuevo:['Nuevo','o'], preseleccionado:['Preseleccionado','o'], entrevista:['Entrevista','o'], prueba:['A prueba','o'], contratado:['Contratado','g'], reserva:['En reserva',''], descartado:['Descartado','r']};
+const POS_ORIG={web:'Web', mail:'Mail', whatsapp:'WhatsApp', instagram:'Instagram', bar:'En mano (bar)', otro:'Otro'};
+const POS_PUESTOS=['Barra','Mozo/a','Cocina','Caja','Recepción','Seguridad','Limpieza','Bachero/a','DJ / Técnica','Otro'];
+const POS_DISPO=['Jueves','Viernes','Sábados','Vísperas de feriado'];
+let POSR=null, POS_ITEMS=null, POS_FIL={estado:'activos', puesto:'', q:''};
+
+async function apiPos(action, data){
+  const j=await post(POS_URL, Object.assign({token:SES.token, action}, data||{}));
+  if(j && j.error==='sesion'){ toast('Tu sesión venció. Volvé a ingresar.'); salir(); throw new Error('sesion'); }
+  return j;
+}
+async function cargarPosResumen(){
+  if(!POS_URL || !esAdmin()) return;
+  try{ const j=await apiPos('pos_resumen'); if(j&&j.ok){ POSR=j; const v=(location.hash.slice(1)||'').split('/')[0]; if(!v) vHome(); } }catch(e){}
+}
+function posTag(){ return POSR && POSR.nuevos ? {tag:POSR.nuevos+(POSR.nuevos===1?' nuevo':' nuevos'), cls:'o'} : {}; }
+function waLink(tel, nombre){
+  let d=String(tel||'').replace(/\D/g,''); if(!d) return '';
+  if(d.startsWith('0')) d=d.slice(1);
+  if(!d.startsWith('54')) d='549'+d.replace(/^(\d{3,4})15/,'$1');
+  const pn=String(nombre||'').trim().split(/\s+/)[0]||'';
+  return 'https://wa.me/'+d+'?text='+encodeURIComponent(`Hola ${pn}! Te escribimos de Zeppelin Bar por tu postulación.`);
+}
+
+/* --- lista --- */
+async function vPos(){
+  if(!esAdmin()){ location.hash=''; return; }
+  $('#view').innerHTML = cabecera('Postulantes','CV que llegan por la web, mail, WhatsApp, Instagram o en mano') + `
+    <div class="opts"><a class="opt" href="#postulantes/nuevo"><b>Cargar un CV a mano</b><small>Te lo dieron en el bar o llegó por WhatsApp o Instagram: sacale una foto y cargalo acá.</small></a></div>
+    ${POS_URL?'':'<div class="msg err">Falta conectar el backend de postulantes (POS_URL).</div>'}
+    <div id="pbox"><span class="mut">Cargando…</span></div>`;
+  if(!POS_URL) return;
+  try{
+    const j=await apiPos('pos_lista');
+    if(!j||!j.ok) throw new Error((j&&j.error)||'');
+    POS_ITEMS=j.items; pintarPosLista();
+  }catch(e){ if(e.message!=='sesion' && $('#pbox')) $('#pbox').innerHTML=`<div class="msg err">${esc(e.message||'No se pudo cargar la lista. Revisá la conexión.')}</div>`; }
+}
+function pintarPosLista(){
+  const box=$('#pbox'); if(!box||!POS_ITEMS) return;
+  const FE={activos:s=>!['contratado','descartado','reserva'].includes(s.estado), nuevos:s=>!s.visto, reserva:s=>s.estado==='reserva', contratado:s=>s.estado==='contratado', descartado:s=>s.estado==='descartado', todos:()=>true};
+  const NM={activos:'En proceso', nuevos:'Sin ver', reserva:'En reserva', contratado:'Contratados', descartado:'Descartados', todos:'Todos'};
+  const q=POS_FIL.q.toLowerCase();
+  const base=POS_ITEMS.filter(s=>(!POS_FIL.puesto || String(s.puestos).includes(POS_FIL.puesto)) && (!q || (s.nombre+' '+s.telefono+' '+s.email+' '+s.experiencia).toLowerCase().includes(q)));
+  const lista=base.filter(FE[POS_FIL.estado]);
+  box.innerHTML = `
+    <div class="frm" style="margin-top:4px"><input type="text" id="pq" placeholder="Buscar por nombre, teléfono o experiencia" value="${esc(POS_FIL.q)}"></div>
+    <div class="chips" id="pfe" style="margin-top:12px">${Object.keys(FE).map(k=>`<button type="button" class="chip ${k===POS_FIL.estado?'on':''}" data-fe="${k}">${NM[k]} · ${base.filter(FE[k]).length}</button>`).join('')}</div>
+    <div class="chips" id="pfp"><button type="button" class="chip ${!POS_FIL.puesto?'on':''}" data-fp="">Todos los puestos</button>${POS_PUESTOS.map(p=>`<button type="button" class="chip ${p===POS_FIL.puesto?'on':''}" data-fp="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    ${lista.length ? lista.map(posItem).join('') : '<div class="pend">No hay postulantes en esta lista.</div>'}`;
+  $('#pfe').onclick=e=>{ const b=e.target.closest('[data-fe]'); if(b){ POS_FIL.estado=b.dataset.fe; pintarPosLista(); } };
+  $('#pfp').onclick=e=>{ const b=e.target.closest('[data-fp]'); if(b){ POS_FIL.puesto=b.dataset.fp; pintarPosLista(); } };
+  $('#pq').oninput=e=>{ POS_FIL.q=e.target.value; clearTimeout(window._pq); window._pq=setTimeout(()=>{ pintarPosLista(); const i=$('#pq'); i.focus(); i.setSelectionRange(i.value.length,i.value.length); },250); };
+}
+function posItem(s){
+  const [en,cls]=POS_EST[s.estado]||[s.estado,''];
+  const det=[s.edad?s.edad+' años':'', POS_ORIG[s.origen]||s.origen, fechaAR(s.creado)].filter(Boolean).join(' · ');
+  return `<a class="sol" href="#postulantes/ver/${esc(s.id)}" style="display:block">
+    <div class="h"><span class="t">${!s.visto?'<span style="color:var(--zepp)">● </span>':''}${esc(s.nombre)}</span><span class="tag ${cls}">${esc(en)}</span></div>
+    ${s.puestos?`<div class="f">${esc(s.puestos)}</div>`:''}
+    ${s.disponibilidad?`<div class="c" style="margin-top:2px">${esc(s.disponibilidad)}</div>`:''}
+    <div class="c">${esc(det)}${s.tieneCV?' · CV adjunto':''}</div></a>`;
+}
+
+/* --- ficha --- */
+async function vPosVer(id){
+  if(!esAdmin()){ location.hash=''; return; }
+  if(!POS_ITEMS){ $('#view').innerHTML=cabecera('Postulante','','postulantes')+'<span class="mut">Cargando…</span>'; try{ const j=await apiPos('pos_lista'); if(j&&j.ok) POS_ITEMS=j.items; }catch(e){ return; } }
+  const s=(POS_ITEMS||[]).find(x=>x.id===id);
+  if(!s){ $('#view').innerHTML=cabecera('Postulante','','postulantes')+'<div class="pend">No se encontró.</div>'; return; }
+  if(!s.visto){ s.visto=true; apiPos('pos_actualizar',{id}).then(()=>{ if(POSR&&POSR.nuevos) POSR.nuevos--; }).catch(()=>{}); }
+  const [en,cls]=POS_EST[s.estado]||[s.estado,''];
+  const wa=waLink(s.telefono, s.nombre);
+  const kv=(k,v)=>v?`<div><b>${k}</b>${esc(v)}</div>`:'';
+  $('#view').innerHTML = cabecera(s.nombre, (POS_ORIG[s.origen]||s.origen)+' · '+fechaAR(s.creado), 'postulantes') + `
+    <div class="meta"><span class="tag ${cls}" style="position:static">${esc(en)}</span></div>
+    <div class="kv">${kv('Puestos',s.puestos)}${kv('Disponibilidad',s.disponibilidad)}${kv('Edad',s.edad?s.edad+' años':'')}${kv('Teléfono',s.telefono)}${kv('Email',s.email)}${kv('Instagram',s.instagram)}</div>
+    ${s.experiencia?`<div class="lbl">Experiencia</div><div class="sol"><div class="d" style="margin:0">${esc(s.experiencia)}</div></div>`:''}
+    ${s.mensaje?`<div class="lbl">Mensaje / mail</div><div class="sol"><div class="d" style="margin:0">${esc(s.mensaje)}</div></div>`:''}
+    <div class="sol"><div class="acts" style="margin:0">
+      ${s.tieneCV?`<button class="si" id="pCV">Ver CV</button>`:'<button disabled>Sin CV</button>'}
+      ${wa?`<a href="${wa}" target="_blank" rel="noopener" style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">WhatsApp</a>`:''}
+      ${s.instagram?`<a href="https://instagram.com/${esc(String(s.instagram).replace(/^@/,'').replace(/^.*instagram\.com\//,''))}" target="_blank" rel="noopener" style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">Instagram</a>`:''}
+    </div></div>
+    <div class="lbl">Cambiar estado</div>
+    <div class="chips" id="pEst">${Object.entries(POS_EST).map(([k,[n]])=>`<button type="button" class="chip ${k===s.estado?'on':''}" data-e="${k}">${n}</button>`).join('')}</div>
+    <div class="frm"><label for="pNota">Nota (entrevista, referencias, impresión)</label><textarea id="pNota" placeholder="Ej.: Vino el jueves, buena actitud, experiencia en barra de 2 años."></textarea>
+    <button class="btnz" id="pGuardar" type="button">Guardar nota</button></div>
+    ${s.notas?`<div class="lbl">Historial</div><div class="sol"><div class="d" style="margin:0">${esc(s.notas)}</div></div>`:''}
+    <div style="margin-top:26px;text-align:center"><button class="xbtn" id="pBorrar" style="font-size:13px;text-decoration:underline">Borrar postulante y su CV</button></div>`;
+  const recargar=async()=>{ const j=await apiPos('pos_lista'); if(j&&j.ok){ POS_ITEMS=j.items; vPosVer(id); } };
+  $('#pEst').onclick=async e=>{
+    const b=e.target.closest('[data-e]'); if(!b||b.dataset.e===s.estado) return;
+    const nota=$('#pNota').value.trim(); b.disabled=true;
+    try{ const j=await apiPos('pos_actualizar',{id, estado:b.dataset.e, nota}); toast(j&&j.ok?'Estado actualizado.':(j&&j.error)||'No se pudo guardar.'); if(j&&j.ok) recargar(); }catch(err){ if(err.message!=='sesion') toast('No se pudo conectar.'); }
+    b.disabled=false;
+  };
+  $('#pGuardar').onclick=async()=>{
+    const nota=$('#pNota').value.trim(); if(!nota) return toast('Escribí la nota primero.');
+    const b=$('#pGuardar'); b.disabled=true;
+    try{ const j=await apiPos('pos_actualizar',{id, nota}); toast(j&&j.ok?'Nota guardada.':(j&&j.error)||'No se pudo guardar.'); if(j&&j.ok) recargar(); }catch(err){ if(err.message!=='sesion') toast('No se pudo conectar.'); }
+    b.disabled=false;
+  };
+  if($('#pCV')) $('#pCV').onclick=async()=>{
+    const b=$('#pCV'); b.disabled=true; b.textContent='Abriendo…';
+    const w=window.open('','_blank');
+    try{
+      const j=await apiPos('pos_cv',{id});
+      if(!j||!j.ok) throw new Error((j&&j.error)||'No se pudo abrir el CV.');
+      const bin=atob(j.data), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+      const url=URL.createObjectURL(new Blob([u8],{type:j.mime}));
+      if(w) w.location=url; else location.href=url;
+    }catch(err){ if(w) w.close(); if(err.message!=='sesion') toast(err.message); }
+    b.disabled=false; b.textContent='Ver CV';
+  };
+  $('#pBorrar').onclick=async()=>{
+    if(!confirm('¿Borrar a '+s.nombre+' y su CV? No se puede deshacer.')) return;
+    try{ const j=await apiPos('pos_borrar',{id}); if(j&&j.ok){ toast('Borrado.'); POS_ITEMS=POS_ITEMS.filter(x=>x.id!==id); location.hash='postulantes'; } else toast((j&&j.error)||'No se pudo borrar.'); }catch(err){}
+  };
+}
+
+/* --- carga manual --- */
+function vPosNuevo(){
+  if(!esAdmin()){ location.hash=''; return; }
+  const F={origen:'bar', puestos:new Set(), dispo:new Set(), archivo:null};
+  $('#view').innerHTML = cabecera('Cargar CV','Queda en el panel como cualquier otro','postulantes') + `
+    <div class="frm">
+      <span class="fl">Cómo llegó</span>
+      <div class="chips" id="nOri" style="margin:0">${['bar','whatsapp','instagram','mail','otro'].map(k=>`<button type="button" class="chip" data-o="${k}">${POS_ORIG[k]}</button>`).join('')}</div>
+      <span class="fl">CV (foto o archivo)</span>
+      <label class="file"><span id="nFile">Sacar foto o elegir archivo</span><input type="file" id="nCV" accept=".pdf,.doc,.docx,image/*"></label>
+      <label for="nNom">Nombre y apellido</label><input type="text" id="nNom">
+      <div class="row"><div class="frm"><label for="nEdad">Edad</label><input type="text" id="nEdad" inputmode="numeric"></div><div class="frm"><label for="nTel">Teléfono</label><input type="text" id="nTel" inputmode="tel"></div></div>
+      <label for="nIg">Instagram o email (opcional)</label><input type="text" id="nIg">
+      <span class="fl">Puestos</span><div class="chips" id="nPue" style="margin:0">${POS_PUESTOS.map(p=>`<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <span class="fl">Disponibilidad</span><div class="chips" id="nDis" style="margin:0">${POS_DISPO.map(p=>`<button type="button" class="chip" data-d="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <label for="nExp">Experiencia / comentario</label><textarea id="nExp"></textarea>
+      <div id="nMsg" class="msg"></div>
+      <button class="btnz" id="nOk" type="button">Guardar</button>
+    </div>`;
+  const pintar=()=>{
+    document.querySelectorAll('#nOri .chip').forEach(b=>b.classList.toggle('on',b.dataset.o===F.origen));
+    document.querySelectorAll('#nPue .chip').forEach(b=>b.classList.toggle('on',F.puestos.has(b.dataset.p)));
+    document.querySelectorAll('#nDis .chip').forEach(b=>b.classList.toggle('on',F.dispo.has(b.dataset.d)));
+  };
+  const tog=(set,v)=>{ set.has(v)?set.delete(v):set.add(v); pintar(); };
+  $('#nOri').onclick=e=>{ const b=e.target.closest('[data-o]'); if(b){ F.origen=b.dataset.o; pintar(); } };
+  $('#nPue').onclick=e=>{ const b=e.target.closest('[data-p]'); if(b) tog(F.puestos,b.dataset.p); };
+  $('#nDis').onclick=e=>{ const b=e.target.closest('[data-d]'); if(b) tog(F.dispo,b.dataset.d); };
+  $('#nCV').onchange=async e=>{
+    const f=e.target.files[0]; F.archivo=null; if(!f) return;
+    let item={blob:f, mime:f.type||'application/octet-stream', nombre:f.name};
+    if(/^image\//.test(f.type)){ try{ const bmp=await createImageBitmap(f); const k=Math.min(1,1800/Math.max(bmp.width,bmp.height)); const c=document.createElement('canvas'); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.82)); if(bl) item={blob:bl,mime:'image/jpeg',nombre:'cv.jpg'}; }catch(err){} }
+    if(item.blob.size>10*1024*1024){ toast('El archivo pesa más de 10 MB.'); e.target.value=''; return; }
+    F.archivo=item; $('#nFile').textContent=f.name+' · '+(item.blob.size/1048576).toFixed(1)+' MB';
+  };
+  $('#nOk').onclick=async()=>{
+    const m=$('#nMsg'), b=$('#nOk'); m.textContent='';
+    const nombre=$('#nNom').value.trim(); if(nombre.length<2){ m.textContent='Falta el nombre.'; m.className='msg err'; return; }
+    const ig=$('#nIg').value.trim();
+    const d={origen:F.origen, nombre, edad:$('#nEdad').value, telefono:$('#nTel').value, instagram:ig.includes('@')&&ig.includes('.')?'':ig, email:ig.includes('@')&&ig.includes('.')?ig:'', puestos:[...F.puestos], disponibilidad:[...F.dispo], experiencia:$('#nExp').value};
+    b.disabled=true; b.textContent='GUARDANDO…';
+    try{
+      if(F.archivo) d.archivo={nombre:F.archivo.nombre, mime:F.archivo.mime, data:await new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.onerror=ko; r.readAsDataURL(F.archivo.blob); })};
+      const j=await apiPos('pos_cargar', d);
+      if(j&&j.ok){ toast('Cargado.'); POS_ITEMS=null; location.hash='postulantes'; return; }
+      m.textContent=(j&&j.error)||'No se pudo guardar.'; m.className='msg err';
+    }catch(err){ if(err.message!=='sesion'){ m.textContent='No se pudo conectar.'; m.className='msg err'; } }
+    b.disabled=false; b.textContent='Guardar';
+  };
+  pintar();
+}
+
 /* ===================== ROUTER / SESIÓN ===================== */
 function route(){
   if(!SES) return;
@@ -813,15 +990,16 @@ function route(){
   else if(v==='protocolo') vProtocolo(a,b);
   else if(v==='reglamento') vReglamento();
   else if(v==='ausencias'){ if(a==='pedir') vAusPedir(); else if(a==='avisar') vAusAvisar(); else if(a==='panel') vAusPanel(); else vAus(); }
+  else if(v==='postulantes'){ if(a==='nuevo') vPosNuevo(); else if(a==='ver') vPosVer(b); else vPos(); }
   else if(v==='sugerencias'){ if(a==='nueva') vSugNueva(); else if(a==='panel') vSugPanel(); else vSug(); }
   else vHome();
 }
 window.addEventListener('hashchange',()=>{ route(); window.scrollTo(0,0); });
 
 function pintarQuien(){ const u=SES.usuario||{}; $('#quien').textContent=((u.nombre||'')+' '+(u.apellido||'')).trim()+(u.rol?' · '+u.rol:''); }
-function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); }
+function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); cargarPosResumen(); }
 function mostrarLogin(msg){ $('#app').style.display='none'; $('#login').style.display='flex'; $('#lErr').textContent=msg||''; setTimeout(()=>$('#lDni').focus(),50); }
-function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; mostrarLogin(''); }
+function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; POSR=null; POS_ITEMS=null; mostrarLogin(''); }
 
 $('#lForm').addEventListener('submit', async ev=>{
   ev.preventDefault();
