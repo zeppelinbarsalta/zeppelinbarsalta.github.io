@@ -61,6 +61,7 @@ h1 b{color:#FF5A00;font-weight:400}
 .links{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:15px;color:#bdbdbd}
 .links a{text-decoration:underline;text-underline-offset:3px}
 footer{max-width:1000px;margin:24px auto 0;padding:18px max(5vw,16px) 28px;border-top:1px solid #222;color:#8a8a8a;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+.name.long{white-space:normal;max-width:940px;line-height:.95}
 </style></head>
 <body>
 <header class="top"><img src="/img/zeppelin-bar-logo.webp" alt="Zeppelin Bar"><span>ZEPPELIN BAR · SALTA</span></header>
@@ -73,7 +74,7 @@ footer{max-width:1000px;margin:24px auto 0;padding:18px max(5vw,16px) 28px;borde
         <img class="badge" alt="" src="/img/zeppelin-bar-logo.webp">
         <div class="name" id="pName"></div>
         <div class="divider"></div>
-        <div class="headline">FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN</div>
+        <div class="headline" id="pHead">FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN</div>
         <div class="dateblock"><div class="date" id="pDate"></div><div class="hour" id="pHour"></div></div>
         <div class="addr">25 DE MAYO 340 · SALTA</div>
       </div>
@@ -86,7 +87,7 @@ footer{max-width:1000px;margin:24px auto 0;padding:18px max(5vw,16px) 28px;borde
       <div class="fact"><dt>Cuándo</dt><dd id="fDia">—</dd></div>
       <div class="fact"><dt>Dónde</dt><dd>Zeppelin Bar · 25 de Mayo 340, Salta</dd></div>
     </dl>
-    <p class="alert">⏰ <b>Llegá antes de las 23:00 hs.</b> La mesa del cumple está reservada para todo el grupo hasta esa hora.</p>
+    <p class="alert">⏰ <b>Llegá antes de las 23:00 hs.</b> La mesa <span id="alertDe">del cumple</span> está reservada para todo el grupo hasta esa hora.</p>
     <div class="btns">
       <a class="btn main" id="bMaps" href="https://www.google.com/maps?cid=11626692818771740252" target="_blank" rel="noopener">CÓMO LLEGAR</a>
       <a class="btn" id="bCarta" href="https://queresto.com/zeppelin/" target="_blank" rel="noopener">VER LA CARTA</a>
@@ -97,8 +98,8 @@ footer{max-width:1000px;margin:24px auto 0;padding:18px max(5vw,16px) 28px;borde
 
 <section class="band">
   <div class="cta">
-    <h2>¿Cumplís años pronto? Festejalo en Zeppelin</h2>
-    <p>Reservamos la mesa para todo tu grupo, te armamos tu invitación como esta y te esperamos con todo preparado. El bar más icónico de Salta, desde 2001.</p>
+    <h2 id="ctaH">¿Cumplís años pronto? Festejalo en Zeppelin</h2>
+    <p id="ctaP">Reservamos la mesa para todo tu grupo, te armamos tu invitación como esta y te esperamos con todo preparado. El bar más icónico de Salta, desde 2001.</p>
     <div class="btns">
       <a class="btn wa" id="bReservar" href="https://wa.me/5493875458204?text=Hola!%20Me%20invitaron%20a%20un%20cumple%20y%20quiero%20reservar%20el%20m%C3%ADo%20en%20Zeppelin%20%F0%9F%8E%89" target="_blank" rel="noopener">RESERVAR MI CUMPLE</a>
       <a class="btn" id="bMas" href="/cumpleanos/">CÓMO FUNCIONA</a>
@@ -115,7 +116,7 @@ footer{max-width:1000px;margin:24px auto 0;padding:18px max(5vw,16px) 28px;borde
 {
 const $=id=>document.getElementById(id);
 const q=new URLSearchParams(location.search);
-const nombre=(q.get('n')||'').trim().slice(0,20), dia=(q.get('d')||'').trim().slice(0,30), hora=(q.get('h')||'22:00 HS').trim().slice(0,12), bg=q.get('b')||'salon';
+const T0=q.get('t'),nombre=(q.get('n')||'').trim().slice(0,30), dia=(q.get('d')||'').trim().slice(0,30), hora=(q.get('h')||'22:00 HS').trim().slice(0,12), bg=q.get('b')||'salon';
 const IMG={paraguas:'cumpleanos',gente:'platos',salon:'detalles',patio:'interior',trago:'tragos'};
 const W=1080,H=1920,OR='255,90,0';
 function rnd(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
@@ -135,16 +136,31 @@ if(IMG[bg]){src='/img/'+IMG[bg]+'-zeppelin-bar.webp'}
 else if(GEN[bg]){const c=document.createElement('canvas');c.width=W;c.height=H;GEN[bg](c.getContext('2d'));src=c.toDataURL('image/jpeg',.8);$('shade').style.opacity=0}
 else src='/img/detalles-zeppelin-bar.webp';
 $('photo').style.backgroundImage='url('+src+')';
-const nm=(nombre||'Cumple').toUpperCase();
+const TIPOS={
+ cumple:{head:'FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN',def:'Cumple'},
+ empresa:{head:'CENA DE<br>FIN DE AÑO EN<br>ZE<b>PP</b>ELIN',def:'Fin de año',de:'de la cena',
+  t:n=>n?['Te invitan a la cena de fin de año de '+n+' en ','Cena de fin de año de '+n+' en Zeppelin Bar']:['Te invitan a una cena de fin de año en ','Cena de fin de año en Zeppelin Bar'],
+  h:'¿Organizás la cena de fin de año de tu empresa?',p:'Reservamos la mesa para todo el equipo, les armamos la invitación como esta y los esperamos con todo preparado. El bar más icónico de Salta, desde 2001.',
+  btn:'RESERVAR PARA MI EMPRESA',wa:'Hola! Me invitaron a una cena de fin de año en Zeppelin y quiero reservar para mi empresa 🥂'},
+ egresados:{head:'REUNIÓN DE<br>EGRESADOS EN<br>ZE<b>PP</b>ELIN',def:'Egresados',de:'del grupo',
+  t:n=>n?['Reunión de egresados '+n+' en ','Reunión de egresados '+n+' en Zeppelin Bar']:['Te invitan a una reunión de egresados en ','Reunión de egresados en Zeppelin Bar'],
+  h:'¿Organizás el reencuentro de tu promo?',p:'Reservamos la mesa para todo el grupo, les armamos la invitación como esta y los esperamos con todo preparado. El bar más icónico de Salta, desde 2001.',
+  btn:'RESERVAR MI REUNIÓN',wa:'Hola! Me invitaron a una reunión de egresados en Zeppelin y quiero reservar para mi promo 🎓'}
+};
+const tipo=TIPOS[T0]?T0:'cumple',T=TIPOS[tipo];
+$('pHead').innerHTML=T.head;
+const nm=(nombre||T.def).toUpperCase();
 const n=$('pName');n.textContent='';const b=document.createElement('b');b.textContent=nm[0];n.appendChild(b);n.appendChild(document.createTextNode(nm.slice(1)));
-n.style.fontSize=(nm.length<=6?188:nm.length<=8?158:nm.length<=10?130:nm.length<=12?108:92)+'px';
+n.style.fontSize=(nm.length<=6?188:nm.length<=8?158:nm.length<=10?130:nm.length<=12?108:nm.length<=16?92:104)+'px';n.classList.toggle('long',nm.length>16);
 $('pDate').textContent=dia.toUpperCase();$('pHour').textContent=hora.toUpperCase();
-if(nombre){const p=nombre.charAt(0).toUpperCase()+nombre.slice(1).toLowerCase();const t=$('title');t.textContent=p+' te invita a festejar su cumple en ';const z=document.createElement('b');z.textContent='Zeppelin';t.appendChild(z);document.title=p+' te invita a su cumple en Zeppelin Bar'}
+if(tipo!=='cumple'){const[a,dt]=T.t(nombre);const t=$('title');t.textContent=a;const z=document.createElement('b');z.textContent='Zeppelin';t.appendChild(z);document.title=dt;
+ $('alertDe').textContent=T.de;$('ctaH').textContent=T.h;$('ctaP').textContent=T.p;$('bReservar').textContent=T.btn;$('bReservar').href='https://wa.me/5493875458204?text='+encodeURIComponent(T.wa);$('bMas').href='/juntada/';}
+else if(nombre){const p=nombre.charAt(0).toUpperCase()+nombre.slice(1).toLowerCase();const t=$('title');t.textContent=p+' te invita a festejar su cumple en ';const z=document.createElement('b');z.textContent='Zeppelin';t.appendChild(z);document.title=p+' te invita a su cumple en Zeppelin Bar'}
 const cuando=[dia&&dia.charAt(0).toUpperCase()+dia.slice(1).toLowerCase(),hora&&hora.toLowerCase()].filter(Boolean).join(' · ');
 if(cuando)$('fDia').textContent=cuando;
 const wrap=$('stage').parentElement;function fit(){const s=wrap.clientWidth/W;$('stage').style.transform='scale('+s+')';wrap.style.height=(H*s)+'px'}
 fit();window.addEventListener('resize',fit);
-function track(ev){try{gtag('event',ev)}catch(e){}try{fbq('trackCustom',ev)}catch(e){}}
+function track(ev){try{gtag('event',ev,{tipo})}catch(e){}try{fbq('trackCustom',ev,{tipo})}catch(e){}}
 $('bMaps').addEventListener('click',()=>track('invitado_como_llegar'));
 $('bCarta').addEventListener('click',()=>track('invitado_carta'));
 $('bTragos').addEventListener('click',()=>track('invitado_tragos'));
