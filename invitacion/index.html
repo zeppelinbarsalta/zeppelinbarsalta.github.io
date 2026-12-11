@@ -64,7 +64,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-align:center;t
 .btn.wa{background:#25D366;color:#0c0c0c}
 .guest{margin-top:16px;padding-top:16px;border-top:1px dashed #333}
 .guest p{font-size:14px;color:#9a9a9a;margin-bottom:6px;line-height:1.45}
-.tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tipo{min-height:48px;background:#0c0c0c;border:1px solid #333;border-radius:10px;color:#ccc;font:15px 'Oswald';letter-spacing:.4px;cursor:pointer;padding:6px 4px;line-height:1.2}
 .tipo[aria-pressed=true]{border-color:#FF5A00;background:rgba(255,90,0,.16);color:#fff}
 .tipo:focus-visible{outline:2px solid #FF5A00;outline-offset:2px}
@@ -82,6 +82,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-align:center;t
       <button type="button" class="tipo" data-t="cumple" aria-pressed="true">🎂 Cumple</button>
       <button type="button" class="tipo" data-t="empresa" aria-pressed="false">🥂 Fin de año</button>
       <button type="button" class="tipo" data-t="egresados" aria-pressed="false">🎓 Egresados</button>
+      <button type="button" class="tipo" data-t="recibida" aria-pressed="false">📜 Recibida</button>
     </div>
   </div>
   <div class="field"><label class="lbl" for="iNombre" id="lblNombre">Nombre</label><input class="txt" id="iNombre" value="MELISA" maxlength="30" autocomplete="off"></div>
@@ -183,11 +184,14 @@ const TIPOS={
   sub:'Descargala y compartila con tus invitados. Si querés, cambiá el fondo o la frase.',
   msg:n=>'🎉 ¡Te invito a mi cumple en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '},
  empresa:{titulo:'Invitación cena de fin de año',lbl:'Empresa / institución',ph:'Ej: ESTUDIO PÉREZ',poster:'TU EMPRESA',head:'CENA DE<br>FIN DE AÑO EN<br>ZE<b>PP</b>ELIN',frase:'Brindemos por un gran año juntos',def:'',page:'evento',file:'fin-de-anio',
-  sub:'Poné el nombre de la empresa o institución, descargala y compartila con el equipo.',
+  sub:'Revisá el nombre de la empresa o institución, descargala y compartila con el equipo.',
   msg:n=>'🥂 ¡Estás invitado a la cena de fin de año'+(n?' de '+n:'')+' en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '},
  egresados:{titulo:'Invitación reunión de egresados',lbl:'Promoción / colegio',ph:'Ej: PROMO 2006',poster:'PROMO 2006',head:'REUNIÓN DE<br>EGRESADOS EN<br>ZE<b>PP</b>ELIN',frase:'Como en los viejos tiempos',def:'',page:'evento',file:'egresados',
-  sub:'Poné la promoción o el colegio, descargala y mandala al grupo.',
-  msg:n=>'🎓 ¡Reunión de egresados'+(n?' '+n:'')+' en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '}
+  sub:'Revisá el nombre de la promoción o el colegio, descargala y mandala al grupo.',
+  msg:n=>'🎓 ¡Reunión de egresados'+(n?' '+n:'')+' en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '},
+ recibida:{titulo:'Invitación de recibida',lbl:'Nombre',ph:'Ej: SOFÍA',poster:'NOMBRE',head:'FESTEJO<br>MI RECIBIDA EN<br>ZE<b>PP</b>ELIN',frase:'¡Por fin me recibí!',def:'',page:'evento',file:'recibida',
+  sub:'Descargala y compartila con tus invitados. Si querés, cambiá el fondo o la frase.',
+  msg:n=>'🎓 ¡Me recibí y quiero festejarlo con vos en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '}
 };
 const K=id=>(tipo==='cumple'||id==='iDia'||id==='iHora')?id:id+'_'+tipo;
 function setTipo(t,load){
