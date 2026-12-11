@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c0c0c">
 <meta name="robots" content="noindex">
-<title>Invitación de cumple · Zeppelin</title>
+<title>Invitación · Zeppelin</title>
 <link rel="icon" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=EB+Garamond:ital@1&family=Oswald:wght@400;600&display=swap" rel="stylesheet">
@@ -64,14 +64,27 @@ a.btn{display:flex;align-items:center;justify-content:center;text-align:center;t
 .btn.wa{background:#25D366;color:#0c0c0c}
 .guest{margin-top:16px;padding-top:16px;border-top:1px dashed #333}
 .guest p{font-size:14px;color:#9a9a9a;margin-bottom:6px;line-height:1.45}
+.tipos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tipo{min-height:48px;background:#0c0c0c;border:1px solid #333;border-radius:10px;color:#ccc;font:15px 'Oswald';letter-spacing:.4px;cursor:pointer;padding:6px 4px;line-height:1.2}
+.tipo[aria-pressed=true]{border-color:#FF5A00;background:rgba(255,90,0,.16);color:#fff}
+.tipo:focus-visible{outline:2px solid #FF5A00;outline-offset:2px}
+.name.long{white-space:normal;max-width:940px;line-height:.95}
 .web{font-family:'Oswald';font-size:28px;letter-spacing:6px;color:rgba(255,255,255,.75);margin-top:14px;text-shadow:0 2px 14px rgba(0,0,0,.9)}
 </style></head>
 <body>
 <div class="layout">
 <div class="panel">
-  <h1>Invitación de cumple</h1>
-  <p class="sub">Completá los datos, elegí el fondo y bajá la imagen para mandar por WhatsApp.</p>
-  <div class="field"><label class="lbl" for="iNombre">Nombre</label><input class="txt" id="iNombre" value="MELISA" autocomplete="off"></div>
+  <h1 id="hTitle">Invitación de cumple</h1>
+  <p class="sub" id="hSub">Completá los datos, elegí el fondo y bajá la imagen para mandar por WhatsApp.</p>
+  <div class="field">
+    <span class="lbl">Tipo de evento</span>
+    <div class="tipos" id="tipos" role="group" aria-label="Tipo de evento">
+      <button type="button" class="tipo" data-t="cumple" aria-pressed="true">🎂 Cumple</button>
+      <button type="button" class="tipo" data-t="empresa" aria-pressed="false">🥂 Fin de año</button>
+      <button type="button" class="tipo" data-t="egresados" aria-pressed="false">🎓 Egresados</button>
+    </div>
+  </div>
+  <div class="field"><label class="lbl" for="iNombre" id="lblNombre">Nombre</label><input class="txt" id="iNombre" value="MELISA" maxlength="30" autocomplete="off"></div>
   <div class="row">
     <div class="field"><label class="lbl" for="iDia">Día</label><input class="txt" id="iDia" value="SÁBADO 6" autocomplete="off"></div>
     <div class="field"><label class="lbl" for="iHora">Hora</label><input class="txt" id="iHora" value="22:00 HS" autocomplete="off"></div>
@@ -103,7 +116,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-align:center;t
       <img class="badge" alt="" src="/img/zeppelin-bar-logo.webp">
       <div class="name" id="pName"><b>M</b>ELISA</div>
       <div class="divider"></div>
-      <div class="headline">FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN</div>
+      <div class="headline" id="pHead">FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN</div>
       <div class="accent" id="pAccent">Quiero celebrarlo con vos</div>
       <div class="dateblock"><div class="date" id="pDate">SÁBADO 6</div><div class="hour" id="pHour">22:00 HS</div></div>
       <div class="addr">25 DE MAYO 340 · SALTA</div>
@@ -164,21 +177,41 @@ const BGS=[
 ];
 const cache={};
 function srcOf(b){if(b.img)return b.img;if(!cache[b.id]){const[c,x]=cv();GEN[b.gen](x);cache[b.id]=c.toDataURL('image/jpeg',.85)}return cache[b.id]}
-let userPhoto=null,lastBlob=null,curBg='salon';
+let userPhoto=null,lastBlob=null,curBg='salon',tipo='cumple',fromLink=false;
+const TIPOS={
+ cumple:{titulo:'Invitación de cumple',lbl:'Nombre',ph:'Ej: MELISA',poster:'NOMBRE',head:'FESTEJO<br>MI CUMPLE EN<br>ZE<b>PP</b>ELIN',frase:'Quiero celebrarlo con vos',def:'MELISA',page:'cumple',file:'cumple',
+  sub:'Descargala y compartila con tus invitados. Si querés, cambiá el fondo o la frase.',
+  msg:n=>'🎉 ¡Te invito a mi cumple en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '},
+ empresa:{titulo:'Invitación cena de fin de año',lbl:'Empresa / institución',ph:'Ej: ESTUDIO PÉREZ',poster:'TU EMPRESA',head:'CENA DE<br>FIN DE AÑO EN<br>ZE<b>PP</b>ELIN',frase:'Brindemos por un gran año juntos',def:'',page:'evento',file:'fin-de-anio',
+  sub:'Poné el nombre de la empresa o institución, descargala y compartila con el equipo.',
+  msg:n=>'🥂 ¡Estás invitado a la cena de fin de año'+(n?' de '+n:'')+' en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '},
+ egresados:{titulo:'Invitación reunión de egresados',lbl:'Promoción / colegio',ph:'Ej: PROMO 2006',poster:'PROMO 2006',head:'REUNIÓN DE<br>EGRESADOS EN<br>ZE<b>PP</b>ELIN',frase:'Como en los viejos tiempos',def:'',page:'evento',file:'egresados',
+  sub:'Poné la promoción o el colegio, descargala y mandala al grupo.',
+  msg:n=>'🎓 ¡Reunión de egresados'+(n?' '+n:'')+' en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '}
+};
+const K=id=>(tipo==='cumple'||id==='iDia'||id==='iHora')?id:id+'_'+tipo;
+function setTipo(t,load){
+ if(!TIPOS[t])t='cumple';tipo=t;const T=TIPOS[t];
+ document.querySelectorAll('.tipo').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
+ if(!fromLink)$('hTitle').textContent=T.titulo;else $('hSub').textContent=T.sub;
+ $('lblNombre').textContent=T.lbl;$('iNombre').placeholder=T.ph;$('pHead').innerHTML=T.head;
+ if(load){const n=store.get(K('iNombre')),f=store.get(K('iFrase'));$('iNombre').value=typeof n==='string'?n:T.def;$('iFrase').value=typeof f==='string'?f:T.frase}
+ store.set('tipo',t);
+}
 function track(ev,p){try{gtag('event',ev,p||{})}catch(e){}try{fbq('trackCustom',ev,p||{})}catch(e){}}
-function guestLink(){const q=new URLSearchParams();q.set('n',$('iNombre').value.trim());q.set('d',$('iDia').value.trim());q.set('h',$('iHora').value.trim());q.set('b',curBg);return 'https://zeppelin-bar.com/cumple/?'+q.toString()}
-function guestMsg(){return '🎉 ¡Te invito a mi cumple en Zeppelin! Mirá la invitación, cómo llegar y todo lo que tenés que saber acá: '+guestLink()}
+function guestLink(){const q=new URLSearchParams();if(tipo!=='cumple')q.set('t',tipo);q.set('n',$('iNombre').value.trim());q.set('d',$('iDia').value.trim());q.set('h',$('iHora').value.trim());q.set('b',curBg);return 'https://zeppelin-bar.com/'+TIPOS[tipo].page+'/?'+q.toString()}
+function guestMsg(){return TIPOS[tipo].msg($('iNombre').value.trim())+guestLink()}
 function updGuest(){const h='https://wa.me/?text='+encodeURIComponent(guestMsg());$('guestWa').href=h;$('sheetGuest').href=h;$('guestUrl').value=guestLink()}
-function nameSize(n){return n<=6?188:n<=8?158:n<=10?130:n<=12?108:92}
+function nameSize(n){return n<=6?188:n<=8?158:n<=10?130:n<=12?108:n<=16?92:104}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function render(){
- const nm=($('iNombre').value.trim()||'NOMBRE').toUpperCase();
- $('pName').style.fontSize=nameSize(nm.length)+'px';
+ const nm=($('iNombre').value.trim()||TIPOS[tipo].poster).toUpperCase();
+ $('pName').style.fontSize=nameSize(nm.length)+'px';$('pName').classList.toggle('long',nm.length>16);
  $('pName').innerHTML='<b>'+esc(nm[0])+'</b>'+esc(nm.slice(1));
  $('pDate').textContent=($('iDia').value||'').toUpperCase();
  $('pHour').textContent=($('iHora').value||'').toUpperCase();
  $('pAccent').textContent=$('iFrase').value||'';
- ['iNombre','iDia','iHora','iFrase'].forEach(id=>store.set(id,$(id).value));updGuest();
+ ['iNombre','iDia','iHora','iFrase'].forEach(id=>store.set(K(id),$(id).value));updGuest();
 }
 function fit(){const s=Math.min(wrap.clientWidth/W,1);stage.style.transform='scale('+s+')';wrap.style.height=(H*s)+'px'}
 function setShade(v){$('iShade').value=v;$('shade').style.opacity=v/100;$('oShade').textContent=v+'%'}
@@ -196,10 +229,10 @@ $('iFile').addEventListener('change',e=>{
   el.style.backgroundImage='url('+userPhoto+')';$('photo').style.backgroundImage='url('+userPhoto+')';mark('user');setShade(35)};
  img.onerror=()=>URL.revokeObjectURL(url);img.src=url;e.target.value='';
 });
-function fileName(){return 'zeppelin-cumple-'+(($('iNombre').value||'invitacion').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')||'invitacion')+'.png'}
+function fileName(){return 'zeppelin-'+TIPOS[tipo].file+'-'+(($('iNombre').value||'invitacion').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'')||'invitacion')+'.png'}
 function openSheet(url,msg){$('sheetImg').src=url;$('sheetMsg').innerHTML=msg;$('sheet').classList.add('on')}
 $('btnClose').addEventListener('click',()=>$('sheet').classList.remove('on'));
-$('btnShare').addEventListener('click',async()=>{try{await navigator.share({files:[new File([lastBlob],fileName(),{type:'image/png'})],text:guestMsg()});track('invitacion_compartida')}catch(e){}});
+$('btnShare').addEventListener('click',async()=>{try{await navigator.share({files:[new File([lastBlob],fileName(),{type:'image/png'})],text:guestMsg()});track('invitacion_compartida',{tipo})}catch(e){}});
 const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 async function download(){
  const b=$('btnDl');b.disabled=true;b.textContent='GENERANDO…';
@@ -209,7 +242,7 @@ async function download(){
   await new Promise(r=>setTimeout(r,60));
   const canvas=await html2canvas(poster,{width:W,height:H,scale:1,backgroundColor:'#050505',useCORS:true,logging:false});
   stage.style.transform=prev;
-  lastBlob=await new Promise(r=>canvas.toBlob(r,'image/png'));track('invitacion_generada',{fondo:curBg});
+  lastBlob=await new Promise(r=>canvas.toBlob(r,'image/png'));track('invitacion_generada',{fondo:curBg,tipo});
   const url=URL.createObjectURL(lastBlob);
   const file=new File([lastBlob],fileName(),{type:'image/png'});
   const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
@@ -220,19 +253,22 @@ async function download(){
  finally{b.disabled=false;b.textContent='DESCARGAR IMAGEN'}
 }
 $('btnDl').addEventListener('click',download);
-$('guestCopy').addEventListener('click',async()=>{track('invitacion_link_copiado');try{await navigator.clipboard.writeText(guestLink());$('guestCopy').textContent='¡LINK COPIADO!';setTimeout(()=>{$('guestCopy').textContent='COPIAR LINK'},2000)}catch(e){const u=$('guestUrl');u.hidden=false;u.focus();u.select()}});
-['guestWa','sheetGuest'].forEach(id=>$(id).addEventListener('click',()=>track('invitacion_link_invitados')));
-['iNombre','iDia','iHora','iFrase'].forEach(id=>{const v=store.get(id);if(typeof v==='string'&&!location.search.includes('n='))$(id).value=v;$(id).addEventListener('input',render)});
+$('guestCopy').addEventListener('click',async()=>{track('invitacion_link_copiado',{tipo});try{await navigator.clipboard.writeText(guestLink());$('guestCopy').textContent='¡LINK COPIADO!';setTimeout(()=>{$('guestCopy').textContent='COPIAR LINK'},2000)}catch(e){const u=$('guestUrl');u.hidden=false;u.focus();u.select()}});
+['guestWa','sheetGuest'].forEach(id=>$(id).addEventListener('click',()=>track('invitacion_link_invitados',{tipo})));
+const q=new URLSearchParams(location.search),qn=(q.get('n')||'').trim(),qf=q.get('f')||'',qt=q.get('t')||'';
+fromLink=!!(qn||qf||TIPOS[qt]);
+['iDia','iHora'].forEach(id=>{const v=store.get(id);if(typeof v==='string'&&!fromLink)$(id).value=v});
+['iNombre','iDia','iHora','iFrase'].forEach(id=>$(id).addEventListener('input',render));
+document.querySelectorAll('.tipo').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.t===tipo)return;setTipo(b.dataset.t,true);render();track('invitacion_tipo',{tipo})}));
 $('iShade').addEventListener('input',e=>setShade(+e.target.value));
 window.addEventListener('resize',fit);
-const q=new URLSearchParams(location.search),qn=(q.get('n')||'').trim(),qf=q.get('f')||'';
-if(qn){
- $('iNombre').value=qn.slice(0,20);$('iHora').value='22:00 HS';$('iFrase').value='Quiero celebrarlo con vos';
+if(fromLink){
+ setTipo(TIPOS[qt]?qt:'cumple',false);
+ $('iNombre').value=qn.slice(0,30);$('iHora').value='22:00 HS';$('iFrase').value=TIPOS[tipo].frase;
  if(/^\d{4}-\d{2}-\d{2}$/.test(qf)){const d=new Date(qf+'T00:00:00');$('iDia').value=(d.toLocaleDateString('es-AR',{weekday:'long'})+' '+d.getDate()).toUpperCase();}
- document.querySelector('.panel h1').textContent='¡Tu invitación está lista!';
- document.querySelector('.panel .sub').textContent='Descargala y compartila con tus invitados. Si querés, cambiá el fondo o la frase.';
+ $('hTitle').textContent='¡Tu invitación está lista!';
  setBg(BGS.find(b=>b.id==='salon'));
-}else{const sb=store.get('bg');setBg(BGS.find(b=>b.id===sb)||BGS[0]);}
+}else{setTipo(store.get('tipo')||'cumple',true);const sb=store.get('bg');setBg(BGS.find(b=>b.id===sb)||BGS[0]);}
 render();fit();
 document.fonts.ready.then(()=>{render();fit()});
 }
