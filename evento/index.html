@@ -145,7 +145,11 @@ const TIPOS={
  egresados:{head:'REUNIÓN DE<br>EGRESADOS EN<br>ZE<b>PP</b>ELIN',def:'Egresados',de:'del grupo',
   t:n=>n?['Reunión de egresados '+n+' en ','Reunión de egresados '+n+' en Zeppelin Bar']:['Te invitan a una reunión de egresados en ','Reunión de egresados en Zeppelin Bar'],
   h:'¿Organizás el reencuentro de tu promo?',p:'Reservamos la mesa para todo el grupo, les armamos la invitación como esta y los esperamos con todo preparado. El bar más icónico de Salta, desde 2001.',
-  btn:'RESERVAR MI REUNIÓN',wa:'Hola! Me invitaron a una reunión de egresados en Zeppelin y quiero reservar para mi promo 🎓'}
+  btn:'RESERVAR MI REUNIÓN',wa:'Hola! Me invitaron a una reunión de egresados en Zeppelin y quiero reservar para mi promo 🎓'},
+ recibida:{head:'FESTEJO<br>MI RECIBIDA EN<br>ZE<b>PP</b>ELIN',def:'Recibida',de:'del festejo',
+  t:n=>{const c=n.toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());return n?[c+' te invita a festejar su recibida en ',c+' te invita a festejar su recibida en Zeppelin Bar']:['Te invitan a festejar una recibida en ','Festejo de recibida en Zeppelin Bar']},
+  h:'¿Te recibís pronto? Festejalo en Zeppelin',p:'Reservamos la mesa para todo tu grupo, te armamos tu invitación como esta y te esperamos con todo preparado. El bar más icónico de Salta, desde 2001.',
+  btn:'RESERVAR MI FESTEJO',wa:'Hola! Me invitaron a un festejo de recibida en Zeppelin y quiero reservar el mío 🎓'}
 };
 const tipo=TIPOS[T0]?T0:'cumple',T=TIPOS[tipo];
 $('pHead').innerHTML=T.head;
