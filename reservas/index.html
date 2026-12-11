@@ -703,12 +703,15 @@ function enviarInvitacion(id,tipo){
   WA_MENU=null;
   const r=RESERVAS.find(x=>x.id===id); if(!r||!r.wa){ renderReservas(); return; }
   const pila=nombrePila(r.nombre), f=String(r.fecha).slice(0,10);
-  if(tipo==='empresa'||tipo==='egresados'){
-    const link='https://zeppelin-bar.com/invitacion/?t='+tipo+'&f='+f;
-    const msg=(tipo==='empresa'
-      ? '🥂 ¡Hola '+pila+'! Les armamos la invitación para la cena de fin de año en Zeppelin 🎉\n\nAbrila acá, poné el nombre de la empresa o institución, descargala y compartila con el equipo:\n'
-      : '🎓 ¡Hola '+pila+'! Les armamos la invitación para la reunión de egresados en Zeppelin 🎉\n\nAbrila acá, poné la promo o el colegio, descargala y mandala al grupo:\n')+
-      link+'\n\n¡Los esperamos el '+diaInvitacion(f)+' en Zeppelin! 🔥';
+  if(tipo==='empresa'||tipo==='egresados'||tipo==='recibida'){
+    const nom=String(r.nombre||'').trim().replace(/\s+/g,' ').slice(0,30);
+    const link='https://zeppelin-bar.com/invitacion/?t='+tipo+'&n='+encodeURIComponent(nom)+'&f='+f;
+    const intro={
+      empresa:'🥂 ¡Hola! Les armamos la invitación para la cena de fin de año de '+nom+' en Zeppelin 🎉\n\nAbrila acá, descargala y compartila con el equipo:\n',
+      egresados:'🎓 ¡Hola! Les armamos la invitación para la reunión de egresados '+nom+' en Zeppelin 🎉\n\nAbrila acá, descargala y mandala al grupo:\n',
+      recibida:'📜 ¡Hola '+pila+'! ¡Felicitaciones! Te armamos la invitación para festejar tu recibida en Zeppelin 🎉\n\nAbrila acá, descargala y mandala por WhatsApp o subila a tus historias:\n'
+    }[tipo];
+    const msg=intro+link+'\n\n¡'+(tipo==='recibida'?'Te':'Los')+' esperamos el '+diaInvitacion(f)+' en Zeppelin! 🔥';
     window.open('https://wa.me/'+r.wa+'?text='+encodeURIComponent(msg),'_blank');
     renderReservas(); return;
   }
@@ -902,6 +905,7 @@ function waMenuHTML(r){
       <button class="mini wa-send" onclick="enviarInvitacion('${r.id}')">🎂 Inv. cumple</button>
       <button class="mini wa-send" onclick="enviarInvitacion('${r.id}','empresa')">🥂 Inv. fin de año</button>
       <button class="mini wa-send" onclick="enviarInvitacion('${r.id}','egresados')">🎓 Inv. egresados</button>
+      <button class="mini wa-send" onclick="enviarInvitacion('${r.id}','recibida')">📜 Inv. recibida</button>
       <button class="mini danger" onclick="cerrarWaMenu()">Cancelar</button>
     </div>
   </div>`;
