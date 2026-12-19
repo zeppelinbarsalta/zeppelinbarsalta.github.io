@@ -122,6 +122,7 @@
 
   .res{display:flex;align-items:center;gap:14px;padding:11px 14px;margin-bottom:8px;background:var(--panel-2);border:1px solid var(--stroke);border-left:3px solid var(--stroke)}
   .res.best{border-left-color:var(--orange);background:rgba(255,90,0,.06)}
+  .res.off{opacity:.45}
   .res .rk{font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--muted);min-width:18px}
   .res.best .rk{color:var(--orange)}
   .res .loc{flex:1;min-width:150px}
@@ -724,7 +725,7 @@ function enviarInvitacion(id,tipo){
 }
 window.menuWhatsapp=menuWhatsapp; window.cerrarWaMenu=cerrarWaMenu; window.enviarWhatsapp=enviarWhatsapp; window.enviarInvitacion=enviarInvitacion;
 function flashRv(msg){const el=document.getElementById('rvMsg');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),4000);}
-let PENDING=null, EDITING=null;
+let PENDING=null, EDITING=null, SWAP=null;
 // Arma opciones de ubicación (permanecer + alternativas) para una reserva con cierta cantidad.
 function construirReubic(r,pax,fecha){
   fecha = fecha || r.fecha;
@@ -764,8 +765,25 @@ function moverReserva(id,i){
 }
 function cancelReubic(){ PENDING=null; renderReservas(); }
 // --- Edición de datos de una reserva ---
-function editarReserva(id){ EDITING=id; PENDING=null; renderReservas(); }
-function cancelEdit(){ EDITING=null; PENDING=null; renderReservas(); }
+function editarReserva(id){ EDITING=id; PENDING=null; SWAP=null; renderReservas(); }
+function cancelEdit(){ EDITING=null; PENDING=null; SWAP=null; renderReservas(); }
+// --- Intercambio de ubicación entre dos reservas de la misma noche ---
+function bloqueDeReserva(r){ const s=SECTORES.find(x=>x.id===r.sectorId); return s?bloquesDe(s).find(b=>b.nombre===r.bloque):null; }
+// ¿Entran las personas de "quien" en las mesas que hoy ocupa "donde"?
+function entraEn(quien,donde){ const b=bloqueDeReserva(donde); if(!b) return true; return mesasNecesarias(b,quien.pax)<=donde.mesasIds.length; }
+function pedirIntercambio(id){ PENDING=null; SWAP=(SWAP===id)?null:id; renderReservas(); }
+function cancelIntercambio(){ SWAP=null; renderReservas(); }
+function intercambiar(idA,idB){
+  const a=RESERVAS.find(x=>x.id===idA), b=RESERVAS.find(x=>x.id===idB);
+  if(!a||!b||a.id===b.id) return;
+  if(String(a.fecha).slice(0,10)!==String(b.fecha).slice(0,10)){ flashRv('Solo se pueden intercambiar reservas de la misma noche.'); return; }
+  if(!entraEn(a,b)||!entraEn(b,a)){ flashRv('No entran: una de las dos reservas necesita más mesas que las de la otra.'); return; }
+  ['sectorId','sector','bloque','mesasIds'].forEach(f=>{ const t=a[f]; a[f]=b[f]; b[f]=t; });
+  marcarPendiente(a.id); marcarPendiente(b.id);
+  SWAP=null; EDITING=null; PENDING=null; saveReservas(); renderAll();
+  api('update',a).then(applyServer).then(()=>api('update',b)).then(applyServer);
+  flashRv('Listo: '+a.nombre+' pasó a '+a.sector+' ('+a.mesasIds.join(', ')+') y '+b.nombre+' a '+b.sector+' ('+b.mesasIds.join(', ')+').');
+}
 function guardarEdicion(id){
   const r=RESERVAS.find(x=>x.id===id); if(!r) return;
   const nombre=(document.getElementById('ednom-'+id).value||'').trim();
@@ -793,7 +811,7 @@ function pedirCambioFecha(id){
   PENDING={id:r.id,pax:r.pax,list,hasStay,modo:'fecha',nuevaFecha:nf,antes:r.pax};
   renderReservas();
 }
-window.moverReserva=moverReserva; window.cancelReubic=cancelReubic;
+window.moverReserva=moverReserva; window.cancelReubic=cancelReubic; window.pedirIntercambio=pedirIntercambio; window.cancelIntercambio=cancelIntercambio; window.intercambiar=intercambiar;
 window.editarReserva=editarReserva; window.cancelEdit=cancelEdit; window.guardarEdicion=guardarEdicion; window.pedirCambioSector=pedirCambioSector; window.pedirCambioFecha=pedirCambioFecha;
 window.reservar=reservar;window.liberar=liberar;window.editPax=editPax;
 
@@ -910,6 +928,20 @@ function waMenuHTML(r){
     </div>
   </div>`;
 }
+function swapHTML(r){
+  if(SWAP!==r.id||EDITING!==r.id) return '';
+  const otras=reservasNoche().filter(x=>x.id!==r.id).sort((x,y)=>(x.sectorId+x.mesasIds[0]).localeCompare(y.sectorId+y.mesasIds[0]));
+  const rows=otras.map(o=>{
+    const ok=entraEn(r,o)&&entraEn(o,r);
+    const motivo=!entraEn(r,o)?`${r.pax} pers. no entran en sus ${o.mesasIds.length} mesas`:(!entraEn(o,r)?`sus ${o.pax} pers. no entran en tus ${r.mesasIds.length} mesas`:'');
+    return `<div class="res ${ok?'':'off'}"><span class="rk">⇄</span>
+      <div class="loc"><div class="s">${esc(o.nombre)} · ${o.pax} pers.</div>
+        <div class="b">${esc(o.sector)} · ${esc(o.bloque)} · ${esc(o.mesasIds.join(', '))}</div></div>
+      <div class="meta">${ok?(o.pax===r.pax?'<b>misma cantidad</b>':`${o.pax} vs ${r.pax} pers.`):esc(motivo)}</div>
+      ${ok?`<button class="mini" onclick="intercambiar('${r.id}','${o.id}')">Intercambiar</button>`:''}</div>`;
+  }).join('') || '<div class="res-empty">No hay otras reservas esta noche.</div>';
+  return `<div class="reubic"><div class="reubic-h">Intercambiar la ubicación de ${esc(r.nombre)} (${esc(r.sector)} · ${esc(r.mesasIds.join(', '))}) con:</div>${rows}<button class="mini danger" onclick="cancelIntercambio()">Cancelar</button></div>`;
+}
 function editFormHTML(r){
   if(EDITING!==r.id) return '';
   return `<div class="reubic">
@@ -923,6 +955,7 @@ function editFormHTML(r){
     <div class="ed-actions2">
       <button class="mini" onclick="guardarEdicion('${r.id}')">Guardar datos</button>
       <button class="mini ghost" onclick="pedirCambioSector('${r.id}')">Cambiar de sector</button>
+      <button class="mini ghost ${SWAP===r.id?'open':''}" onclick="pedirIntercambio('${r.id}')">Intercambiar con…</button>
       <button class="mini danger" onclick="cancelEdit()">Cerrar</button>
     </div>
     <div class="ed-fecha">
@@ -965,7 +998,7 @@ function renderReservas(){
         <span class="rv-made">Registrada: ${fmtHecha(r.creada)}</span>
       </div>
       ${r.notas?`<div class="rv-nota"><span>Nota:</span> ${esc(r.notas)}</div>`:''}
-    </div>${waMenuHTML(r)}${editFormHTML(r)}${reubicHTML(r)}`;
+    </div>${waMenuHTML(r)}${editFormHTML(r)}${swapHTML(r)}${reubicHTML(r)}`;
   }).join('');
 }
 function renderEditor(){
@@ -1082,7 +1115,7 @@ document.getElementById('pax').addEventListener('keydown',e=>{if(e.key==='Enter'
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:VERSION,reglas:REGLAS,config:CFG,sectores:SECTORES},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mapa_mesas_zeppelin_v'+VERSION+'.json';a.click();});
 document.getElementById('expResBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(RESERVAS,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reservas_zeppelin.json';a.click();});
 /* Solo ver: cualquier acción de edición queda anulada (además el backend la rechaza). */
-['reservar','editPax','setEstado','liberar','editarReserva','guardarEdicion','pedirCambioSector','pedirCambioFecha','moverReserva','menuWhatsapp','enviarWhatsapp','enviarInvitacion','setCount','toggleSillon','restablecer'].forEach(fn=>{
+['reservar','editPax','setEstado','liberar','editarReserva','guardarEdicion','pedirCambioSector','pedirCambioFecha','moverReserva','pedirIntercambio','intercambiar','menuWhatsapp','enviarWhatsapp','enviarInvitacion','setCount','toggleSillon','restablecer'].forEach(fn=>{
   const orig=window[fn]; if(typeof orig!=='function') return;
   window[fn]=function(){ if(esSoloVer()) return; return orig.apply(this,arguments); };
 });
