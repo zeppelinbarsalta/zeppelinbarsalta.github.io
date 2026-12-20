@@ -307,7 +307,7 @@ function cronPintar(){
       <div class="ls">${CRON.staff.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es')).map(s => `<label><span>${esc(s.name)}</span><select data-area="${esc(s.id)}">${CRON_AREAS.map(a => `<option${a === s.area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>`).join('')}</div>
     </details>` : '';
 
-  const pie = !adm && CRON.actualizado ? `<p class="mut" style="margin-top:10px">Actualizado el ${esc(new Date(CRON.actualizado).toLocaleDateString('es-AR', {day: '2-digit', month: '2-digit'}))}. Si necesitás un día, pedilo desde Ausencias.</p>` : '';
+  const pie = !adm && CRON.actualizado ? `<p class="mut" style="margin-top:10px">Actualizado el ${esc(new Date(CRON.actualizado).toLocaleDateString('es-AR', {day: '2-digit', month: '2-digit'}))}. Si necesitás un día, pedilo desde <a href="#ausencias" style="color:var(--zepp);text-decoration:underline">Ausencias</a>.</p>` : '';
 
   const abierto = $('#cgAreas') && $('#cgAreas').open;
   const sx = $('.cg-wrap') ? $('.cg-wrap').scrollLeft : null;
