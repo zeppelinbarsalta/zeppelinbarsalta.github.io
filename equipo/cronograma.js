@@ -19,7 +19,7 @@ const CRON_AREAS = ['Cocina','Mozos','Barra','Caja','Encargado','Seguridad','DJ'
 const CRON_AUS_LETRA = { franco:'L', examen:'E', aviso:'F', tarde:'T', temprano:'S' };
 const CRON_AUS_TIPO = { franco:'Día libre', examen:'Examen', aviso:'Falta avisada', tarde:'Llega tarde', temprano:'Sale antes' };
 
-I.cron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h2M11 14h2M15 14h2M7 17.5h2M11 17.5h2"/></svg>';
+const CRON_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h2M11 14h2M15 14h2M7 17.5h2M11 17.5h2"/></svg>';
 
 (function(){
   const css = `
@@ -151,6 +151,7 @@ function cronTag(){
   return {};
 }
 function cronDs(){
+  if(typeof I !== 'undefined' && !I.cron) I.cron = CRON_ICO;   // index.html define I después de cargar este archivo
   if(CRONR && CRONR.proximo){
     const d = new Date(CRONR.proximo + 'T12:00:00Z');
     const txt = CRON_DIAS_TXT[d.getUTCDay()] + ' ' + CRONR.proximo.slice(8, 10) + '/' + CRONR.proximo.slice(5, 7);
