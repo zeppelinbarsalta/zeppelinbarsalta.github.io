@@ -208,6 +208,7 @@ ul.it li:before{content:'';position:absolute;left:4px;top:15px;width:7px;height:
 <div class="toast" id="toast"></div>
 
 <script src="contenido.js"></script>
+<script src="cronograma.js"></script>
 <script>
 const ACCESOS_URL='https://script.google.com/macros/s/AKfycbyRC8Y2pb1eU7g8nvEmMrTIVS5V23YVa3Hcj6z77jS3UkWVWxiRInAhFJuaD3tnDGv8/exec';
 const API_URL='https://script.google.com/macros/s/AKfycbww3YDOpbsU-YjTmxzGwZZFswKt7Odavmx4O0kP8cOBrAbYHShu8jSGsG8bhqemY89c/exec'; // backend de la Maestra (proveedores + reglamento)
@@ -281,6 +282,7 @@ function vHome(){
   const misSec=(C.PUESTO_MANUAL[rol()]||[]).map(id=>C.MANUAL.puestos.find(p=>p.id===id)).filter(Boolean);
   const regTag = REG.estado==='aceptado' ? {tag:'Aceptado',cls:'g'} : REG.estado==='pendiente' ? {tag:'Pendiente',cls:'r'} : {};
   const info=[
+    tile({nm:'Cronograma', ds:cronDs(), ico:I.cron, hash:'cronograma'}, Object.assign({on:true}, cronTag())),
     tile({nm:'Ausencias', ds:'Pedí un día o avisá una falta.', ico:I.aus, hash:'ausencias'}, Object.assign({on:true}, ausTag())),
     tile({nm:'Sugerencias', ds:'Ideas, problemas y reconocimientos para la gerencia.', ico:I.sug, hash:'sugerencias'}, Object.assign({on:true}, sugTag())),
     tile({nm:'Uniformes', ds:'Cargá tus talles para la compra de uniformes.', ico:I.uni, hash:'uniformes'}, Object.assign({on:true}, uniTag())),
@@ -1101,7 +1103,9 @@ async function pintarUniPanel(){
 function route(){
   if(!SES) return;
   const [v,a,b]=(location.hash.slice(1)||'').split('/');
-  if(v==='manual') vManual(a);
+  document.body.classList.toggle('cron-ancho', v==='cronograma');
+  if(v==='cronograma') vCron();
+  else if(v==='manual') vManual(a);
   else if(v==='protocolos') vProtocolos();
   else if(v==='protocolo') vProtocolo(a,b);
   else if(v==='reglamento') vReglamento();
@@ -1114,9 +1118,9 @@ function route(){
 window.addEventListener('hashchange',()=>{ route(); window.scrollTo(0,0); });
 
 function pintarQuien(){ const u=SES.usuario||{}; $('#quien').textContent=((u.nombre||'')+' '+(u.apellido||'')).trim()+(u.rol?' · '+u.rol:''); }
-function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); cargarPosResumen(); cargarUniResumen(); }
+function entrar(){ $('#login').style.display='none'; $('#app').style.display='block'; pintarQuien(); route(); cargarRegEstado(); cargarAusResumen(); cargarSugResumen(); cargarPosResumen(); cargarUniResumen(); cargarCronResumen(); }
 function mostrarLogin(msg){ $('#app').style.display='none'; $('#login').style.display='flex'; $('#lErr').textContent=msg||''; setTimeout(()=>$('#lDni').focus(),50); }
-function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; POSR=null; POS_ITEMS=null; UNIR=null; mostrarLogin(''); }
+function salir(){ SES=null; sesSet(null); REG={estado:'cargando'}; AUSR=null; SUGR=null; POSR=null; POS_ITEMS=null; UNIR=null; CRONR=null; mostrarLogin(''); }
 
 $('#lForm').addEventListener('submit', async ev=>{
   ev.preventDefault();
