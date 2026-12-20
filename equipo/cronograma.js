@@ -164,7 +164,7 @@ function cronDs(){
 async function vCron(){
   document.body.classList.add('cron-ancho');
   if(!CRON.mes) CRON.mes = cronMesHoy();
-  $('#view').innerHTML = cabecera('Cronograma de trabajo', 'Días de trabajo planificados por área') + '<div id="cgBox"><span class="mut">Cargando…</span></div>';
+  $('#view').innerHTML = cabecera('Cronograma de trabajo', esAdmin() ? 'Días de trabajo planificados por área' : 'Tus días de trabajo del mes') + '<div id="cgBox"><span class="mut">Cargando…</span></div>';
   await cronCargar();
 }
 
@@ -247,6 +247,10 @@ function cronPintar(){
     box.innerHTML = barra + `<div class="pend">El cronograma de ${esc(cronLabel(mes).toLowerCase())} todavía no está publicado. Cuando la gerencia lo publique lo vas a ver acá.</div>`;
     cronWireNav(); return;
   }
+  if(!adm && !CRON.staff.length){
+    box.innerHTML = barra + `<div class="pend">No figurás en el cronograma de ${esc(cronLabel(mes).toLowerCase())}. Si creés que es un error, avisale a la gerencia.</div>`;
+    cronWireNav(); return;
+  }
   if(adm && !CRON.staff.length){
     box.innerHTML = barra + '<div class="pend">No se pudo traer el personal de la Caja. Abrí la Caja una vez en este equipo y volvé a entrar.</div>';
     cronWireNav(); return;
@@ -288,13 +292,14 @@ function cronPintar(){
       totDias += c; totImp += imp;
       rows += `<tr class="${s.id === CRON.yo ? 'me' : ''}"><td class="nm">${esc(s.name || '—')}${s.role ? `<span>${esc(s.role)}</span>` : ''}</td>${cells}<td class="tt">${c}</td>${adm ? `<td class="im">${cronFmt(imp)}</td>` : ''}</tr>`;
     });
+    if(!adm){ body += rows; return; }
     body += `<tr class="ar"><td class="nm">${esc(b.area)}<small>${b.staff.length} ${b.staff.length === 1 ? 'persona' : 'personas'}</small></td><td colspan="${cols - 1}"></td></tr>` + rows +
       `<tr class="sub"><td class="nm">${esc(b.area)} por día</td>${sub.map((x, i) => `<td>${x || "·"}</td>`).join('')}<td></td>${adm ? '<td></td>' : ''}</tr>`;
   });
   const foot = `<tr><td class="nm">Total por día</td>${porDia.map(x => `<td>${x || '·'}</td>`).join('')}<td class="tt">${totDias}</td>${adm ? `<td class="im">${cronFmt(totImp)}</td>` : ''}</tr>`;
   const tabla = `<div class="cg-wrap"><table class="cg${adm ? ' ed' : ''}" id="cgTab">
       <thead><tr><th class="nm">Empleado</th>${head}<th class="tt">Días</th>${adm ? '<th class="im">Importe</th>' : ''}</tr></thead>
-      <tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+      <tbody>${body}</tbody>${adm ? `<tfoot>${foot}</tfoot>` : ''}</table></div>
       <div class="cg-leg"><span><i class="t"></i>Trabaja</span>${adm ? '<span><i class="a"></i>Ausencia pedida (L libre · E examen · F falta · T tarde · S sale antes)</span><span><i class="p"></i>Pedido sin aprobar</span>' : ''}</div>`;
 
   const areasHtml = adm ? `<details class="cg-areas" id="cgAreas"><summary>Áreas del personal</summary>
