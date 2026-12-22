@@ -920,8 +920,9 @@ async function vPosVer(id){
   const wa=waLink(s.telefono, s.nombre);
   const kv=(k,v)=>v?`<div><b>${k}</b>${esc(v)}</div>`:'';
   const R=Object.assign({}, s.respuestas), DS=new Set(String(s.disponibilidad||'').split(',').map(x=>x.trim()).filter(Boolean)), EN={p:Object.assign({}, (s.entrevista||{}).p), prueba:(s.entrevista||{}).prueba||''};
-  const faltan=[!s.edad&&'¿Qué edad tenés?', !DS.size&&`¿Qué noches podés trabajar? (${POS_DISPO.join(' / ')})`].concat(Object.keys(POS_PREG).filter(k=>!R[k]).map(k=>`${POS_PREG[k][0]} (${POS_PREG[k][1].join(' / ')})`)).filter(Boolean);
-  const waF=wa&&faltan.length ? wa.split('?')[0]+'?text='+encodeURIComponent(`Hola ${String(s.nombre||'').trim().split(/\s+/)[0]}! Te escribimos de Zeppelin Bar por tu postulación. Para avanzar necesitamos que nos respondas:\n\n`+faltan.map((q,i)=>`${i+1}. ${q}`).join('\n')+'\n\nMuchas gracias.') : '';
+  const faltan=!s.edad||!DS.size||Object.keys(POS_PREG).some(k=>!R[k]);
+  const lnk=faltan&&s.link ? 'https://zeppelin-bar.com/trabaja/completar.html#'+s.link : '';
+  const waF=wa&&lnk ? wa.split('?')[0]+'?text='+encodeURIComponent(`Hola ${String(s.nombre||'').trim().split(/\s+/)[0]}! Te escribimos de Zeppelin Bar por tu postulación. Para avanzar, completá estos datos (te lleva un minuto):\n${lnk}\n\nMuchas gracias.`) : '';
   const pruebas=Object.keys(POS_PRUEBA).filter(p=>String(s.puestos||'').split(',').map(x=>x.trim()).includes(p));
   $('#view').innerHTML = cabecera(s.nombre, (POS_ORIG[s.origen]||s.origen)+' · '+fechaAR(s.creado), 'postulantes') + `
     <div class="meta"><span class="tag ${cls}" style="position:static">${esc(en)}</span></div>
@@ -940,6 +941,7 @@ async function vPosVer(id){
       ${Object.keys(POS_PREG).some(k=>R[k])?`<div class="c">${Object.keys(POS_PREG).filter(k=>R[k]).map(k=>esc(POS_PREG[k][0])+' <b>'+esc(R[k])+'</b>').join('<br>')}</div>`:''}
       <div class="c">Es orientativa: no cambia el estado ni descarta a nadie.</div>
       ${waF?`<a href="${waF}" target="_blank" rel="noopener" style="display:block;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">Pedir los datos que faltan por WhatsApp</a>`:''}
+      ${lnk?`<button type="button" id="pLnk" style="display:block;width:100%;margin-top:8px;background:none;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;cursor:pointer">Copiar link (Instagram o mail)</button><div class="c">Cuando responda, los datos entran solos a esta ficha y vuelve a figurar como nueva.</div>`:''}
     </div>
     <div class="acc" id="aPre"><button type="button">Completar o corregir datos<span class="ch">▾</span></button><div class="bd"><div class="frm" id="pPre">
       <label for="pEdad">Edad</label><input type="text" id="pEdad" inputmode="numeric" value="${esc(s.edad||'')}">
@@ -965,6 +967,7 @@ async function vPosVer(id){
     ${s.notas?`<div class="lbl">Historial</div><div class="sol"><div class="d" style="margin:0">${esc(s.notas)}</div></div>`:''}
     <div style="margin-top:26px;text-align:center"><button class="xbtn" id="pBorrar" style="font-size:13px;text-decoration:underline">Borrar postulante y su CV</button></div>`;
   const recargar=async()=>{ const j=await apiPos('pos_lista'); if(j&&j.ok){ POS_ITEMS=j.items; vPosVer(id); } };
+  if($('#pLnk')) $('#pLnk').onclick=async()=>{ try{ await navigator.clipboard.writeText(lnk); toast('Link copiado.'); }catch(e){ prompt('Copiá el link:', lnk); } };
   ['aPre','aEnt'].forEach(k=>{ const a=$('#'+k); a.firstElementChild.onclick=()=>a.classList.toggle('open'); });
   $('#pPre').onclick=e=>{ const d=e.target.closest('[data-d]'); if(d){ const v=d.dataset.d; DS.has(v)?DS.delete(v):DS.add(v); d.classList.toggle('on',DS.has(v)); } else pregClick(e,R); };
   $('#aEnt').addEventListener('click',e=>{
