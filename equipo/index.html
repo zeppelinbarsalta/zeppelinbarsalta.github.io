@@ -816,7 +816,37 @@ const POS_EST={nuevo:['Nuevo','o'], preseleccionado:['Preseleccionado','o'], ent
 const POS_ORIG={web:'Web', mail:'Mail', whatsapp:'WhatsApp', instagram:'Instagram', bar:'En mano (bar)', otro:'Otro'};
 const POS_PUESTOS=['Barra','Mozo/a','Cocina','Caja','Recepción','Seguridad','Limpieza','Bachero/a','DJ / Técnica','Otro'];
 const POS_DISPO=['Jueves','Viernes','Sábados','Vísperas de feriado'];
-let POSR=null, POS_ITEMS=null, POS_FIL={estado:'activos', puesto:'', q:''};
+let POSR=null, POS_ITEMS=null, POS_FIL={estado:'activos', puesto:'', pre:'', q:''};
+const POS_PRE={cumple:['Cumple','g'], revisar:['Revisar','o'], no:['No cumple','r']};   // lo calcula el backend
+const POS_PREG={
+  cierre:['¿Hasta qué hora podés quedarte?',['Hasta el cierre','Hasta las 3','Más temprano']],
+  carnet:['¿Tenés carnet de manipulador de alimentos?',['Vigente','Lo puedo tramitar','No lo tramitaría']],
+  vuelta:['¿Tenés cómo volver a tu casa de madrugada?',['Sí','Todavía no']],
+  exp:['¿Cuánta experiencia tenés en ese puesto?',['Sin experiencia','Menos de 1 año','1 a 3 años','Más de 3 años']],
+  inicio:['¿Cuándo podrías empezar?',['Ya','En 15 días','En un mes o más']]
+};
+const POS_ENT={
+  servicio:['Servicio','Contame de un cliente enojado que hayas atendido. ¿Qué hiciste?','Discute o culpa al cliente','Se disculpa y avisa al encargado','Escucha, resuelve y confirma que quedó conforme'],
+  presion:['Presión','Tenés tres mesas llamando y un pedido listo. ¿Por dónde empezás?','Se bloquea o no sabe','Va en orden, sin avisar a nadie','Prioriza, avisa a las mesas y pide apoyo'],
+  honestidad:['Honestidad','Ves a un compañero servir un trago sin cargarlo. ¿Qué hacés?','Lo tapa o le resta importancia','Se lo dice solo al compañero','Lo habla y avisa al encargado'],
+  responsabilidad:['Responsabilidad','Contame de una vez que no ibas a llegar a horario. ¿Qué hiciste?','No avisó','Avisó sobre la hora','Avisó con tiempo y buscó una solución'],
+  criterio:['Criterio','Un cliente muy tomado te pide otro trago. ¿Qué le decís?','Se lo sirve sin pensarlo','Duda y consulta al encargado','No le sirve, con buen trato, ofrece agua y avisa']
+};
+const POS_PRUEBA={
+  'Mozo/a':'Recibir una mesa, explicar el pedido por QR y proponer el piedra, papel o tijera.',
+  'Barra':'Tres tragos: uno clásico, uno de la carta con receta y uno a velocidad.',
+  'Caja':'Cerrar una mesa con pagos divididos y detectar una diferencia.',
+  'Cocina':'Preparar un plato siguiendo la ficha técnica.',
+  'Recepción':'Ubicar una reserva y un grupo sin reserva con el salón casi lleno.'
+};
+function preTag(s, pos){ const p=s.pre&&POS_PRE[s.pre.nivel]; return p?`<span class="tag ${p[1]}" style="position:static;${pos||''}">${p[0]}</span>`:''; }
+function pregChips(sel){ return Object.entries(POS_PREG).map(([k,[q,ops]])=>`<span class="fl">${q}</span><div class="chips" data-r="${k}" style="margin:0">${ops.map(o=>`<button type="button" class="chip ${sel[k]===o?'on':''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`).join(''); }
+function pregClick(e, sel){ const b=e.target.closest('[data-r] .chip'); if(!b) return; const g=b.parentElement, k=g.dataset.r; if(sel[k]===b.dataset.v) delete sel[k]; else sel[k]=b.dataset.v; g.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on', x.dataset.v===sel[k])); }
+function entResultado(p){
+  const ks=Object.keys(POS_ENT), n=ks.filter(k=>p[k]).length, t=ks.reduce((a,k)=>a+(p[k]||0),0);
+  if(n<ks.length) return `${t} puntos · faltan ${ks.length-n} ${ks.length-n===1?'pregunta':'preguntas'}`;
+  return `${t}/25 · `+(p.honestidad===1||p.criterio===1?'No sigue: 1 en honestidad o criterio':t>=18?'Pasa a la prueba práctica':t>=15?'Segunda entrevista':'No sigue');
+}
 
 async function apiPos(action, data){
   const j=await post(POS_URL, Object.assign({token:SES.token, action}, data||{}));
@@ -855,14 +885,16 @@ function pintarPosLista(){
   const FE={activos:s=>!['contratado','descartado','reserva'].includes(s.estado), nuevos:s=>!s.visto, reserva:s=>s.estado==='reserva', contratado:s=>s.estado==='contratado', descartado:s=>s.estado==='descartado', todos:()=>true};
   const NM={activos:'En proceso', nuevos:'Sin ver', reserva:'En reserva', contratado:'Contratados', descartado:'Descartados', todos:'Todos'};
   const q=POS_FIL.q.toLowerCase();
-  const base=POS_ITEMS.filter(s=>(!POS_FIL.puesto || String(s.puestos).includes(POS_FIL.puesto)) && (!q || (s.nombre+' '+s.telefono+' '+s.email+' '+s.experiencia).toLowerCase().includes(q)));
+  const base=POS_ITEMS.filter(s=>(!POS_FIL.puesto || String(s.puestos).includes(POS_FIL.puesto)) && (!POS_FIL.pre || (s.pre&&s.pre.nivel===POS_FIL.pre)) && (!q || (s.nombre+' '+s.telefono+' '+s.email+' '+s.experiencia).toLowerCase().includes(q)));
   const lista=base.filter(FE[POS_FIL.estado]);
   box.innerHTML = `
     <div class="frm" style="margin-top:4px"><input type="text" id="pq" placeholder="Buscar por nombre, teléfono o experiencia" value="${esc(POS_FIL.q)}"></div>
     <div class="chips" id="pfe" style="margin-top:12px">${Object.keys(FE).map(k=>`<button type="button" class="chip ${k===POS_FIL.estado?'on':''}" data-fe="${k}">${NM[k]} · ${base.filter(FE[k]).length}</button>`).join('')}</div>
+    <div class="chips" id="pfr"><button type="button" class="chip ${!POS_FIL.pre?'on':''}" data-fr="">Todos</button>${Object.entries(POS_PRE).map(([k,[n]])=>`<button type="button" class="chip ${k===POS_FIL.pre?'on':''}" data-fr="${k}">${n}</button>`).join('')}</div>
     <div class="chips" id="pfp"><button type="button" class="chip ${!POS_FIL.puesto?'on':''}" data-fp="">Todos los puestos</button>${POS_PUESTOS.map(p=>`<button type="button" class="chip ${p===POS_FIL.puesto?'on':''}" data-fp="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     ${lista.length ? lista.map(posItem).join('') : '<div class="pend">No hay postulantes en esta lista.</div>'}`;
   $('#pfe').onclick=e=>{ const b=e.target.closest('[data-fe]'); if(b){ POS_FIL.estado=b.dataset.fe; pintarPosLista(); } };
+  $('#pfr').onclick=e=>{ const b=e.target.closest('[data-fr]'); if(b){ POS_FIL.pre=b.dataset.fr; pintarPosLista(); } };
   $('#pfp').onclick=e=>{ const b=e.target.closest('[data-fp]'); if(b){ POS_FIL.puesto=b.dataset.fp; pintarPosLista(); } };
   $('#pq').oninput=e=>{ POS_FIL.q=e.target.value; clearTimeout(window._pq); window._pq=setTimeout(()=>{ pintarPosLista(); const i=$('#pq'); i.focus(); i.setSelectionRange(i.value.length,i.value.length); },250); };
 }
@@ -873,7 +905,8 @@ function posItem(s){
     <div class="h"><span class="t">${!s.visto?'<span style="color:var(--zepp)">● </span>':''}${esc(s.nombre)}</span><span class="tag ${cls}">${esc(en)}</span></div>
     ${s.puestos?`<div class="f">${esc(s.puestos)}</div>`:''}
     ${s.disponibilidad?`<div class="c" style="margin-top:2px">${esc(s.disponibilidad)}</div>`:''}
-    <div class="c">${esc(det)}${s.tieneCV?' · CV adjunto':''}</div></a>`;
+    ${s.pre?`<div class="c" style="margin-top:7px">${preTag(s,'margin-right:7px')}${esc((s.pre.motivos||[]).slice(0,2).join(' · '))}${(s.pre.motivos||[]).length>2?' · +'+(s.pre.motivos.length-2):''}</div>`:''}
+    <div class="c">${esc(det)}${s.tieneCV?' · CV adjunto':''}${s.entrevista&&s.entrevista.total?' · Entrevista '+s.entrevista.total+'/25':''}</div></a>`;
 }
 
 /* --- ficha --- */
@@ -886,6 +919,10 @@ async function vPosVer(id){
   const [en,cls]=POS_EST[s.estado]||[s.estado,''];
   const wa=waLink(s.telefono, s.nombre);
   const kv=(k,v)=>v?`<div><b>${k}</b>${esc(v)}</div>`:'';
+  const R=Object.assign({}, s.respuestas), DS=new Set(String(s.disponibilidad||'').split(',').map(x=>x.trim()).filter(Boolean)), EN={p:Object.assign({}, (s.entrevista||{}).p), prueba:(s.entrevista||{}).prueba||''};
+  const faltan=[!s.edad&&'¿Qué edad tenés?', !DS.size&&`¿Qué noches podés trabajar? (${POS_DISPO.join(' / ')})`].concat(Object.keys(POS_PREG).filter(k=>!R[k]).map(k=>`${POS_PREG[k][0]} (${POS_PREG[k][1].join(' / ')})`)).filter(Boolean);
+  const waF=wa&&faltan.length ? wa.split('?')[0]+'?text='+encodeURIComponent(`Hola ${String(s.nombre||'').trim().split(/\s+/)[0]}! Te escribimos de Zeppelin Bar por tu postulación. Para avanzar necesitamos que nos respondas:\n\n`+faltan.map((q,i)=>`${i+1}. ${q}`).join('\n')+'\n\nMuchas gracias.') : '';
+  const pruebas=Object.keys(POS_PRUEBA).filter(p=>String(s.puestos||'').split(',').map(x=>x.trim()).includes(p));
   $('#view').innerHTML = cabecera(s.nombre, (POS_ORIG[s.origen]||s.origen)+' · '+fechaAR(s.creado), 'postulantes') + `
     <div class="meta"><span class="tag ${cls}" style="position:static">${esc(en)}</span></div>
     <div class="kv">${kv('Puestos',s.puestos)}${kv('Disponibilidad',s.disponibilidad)}${kv('Edad',s.edad?s.edad+' años':'')}${kv('Teléfono',s.telefono)}${kv('Email',s.email)}${kv('Instagram',s.instagram)}</div>
@@ -896,6 +933,31 @@ async function vPosVer(id){
       ${wa?`<a href="${wa}" target="_blank" rel="noopener" style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">WhatsApp</a>`:''}
       ${s.instagram?`<a href="https://instagram.com/${esc(String(s.instagram).replace(/^@/,'').replace(/^.*instagram\.com\//,''))}" target="_blank" rel="noopener" style="flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">Instagram</a>`:''}
     </div></div>
+    <div class="lbl">Preselección</div>
+    <div class="sol">
+      <div>${preTag(s)}</div>
+      ${s.pre&&s.pre.motivos.length?`<div class="d">${s.pre.motivos.map(m=>'• '+esc(m)).join('<br>')}</div>`:'<div class="d">Reúne todos los requisitos de base.</div>'}
+      ${Object.keys(POS_PREG).some(k=>R[k])?`<div class="c">${Object.keys(POS_PREG).filter(k=>R[k]).map(k=>esc(POS_PREG[k][0])+' <b>'+esc(R[k])+'</b>').join('<br>')}</div>`:''}
+      <div class="c">Es orientativa: no cambia el estado ni descarta a nadie.</div>
+      ${waF?`<a href="${waF}" target="_blank" rel="noopener" style="display:block;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:500 13.5px Oswald,sans-serif;text-align:center">Pedir los datos que faltan por WhatsApp</a>`:''}
+    </div>
+    <div class="acc" id="aPre"><button type="button">Completar o corregir datos<span class="ch">▾</span></button><div class="bd"><div class="frm" id="pPre">
+      <label for="pEdad">Edad</label><input type="text" id="pEdad" inputmode="numeric" value="${esc(s.edad||'')}">
+      <span class="fl">Noches disponibles</span><div class="chips" id="pDis" style="margin:0">${POS_DISPO.map(d=>`<button type="button" class="chip ${DS.has(d)?'on':''}" data-d="${esc(d)}">${esc(d)}</button>`).join('')}</div>
+      ${pregChips(R)}
+      <button class="btnz" id="pPreG" type="button">Guardar datos</button></div></div></div>
+    <div class="acc" id="aEnt"><button type="button">Guía de entrevista${s.entrevista&&s.entrevista.total?' · '+s.entrevista.total+'/25':''}<span class="ch">▾</span></button><div class="bd">
+      <p>Hacé las mismas cinco preguntas a todos y puntuá del 1 al 5 apenas responde.</p>
+      ${Object.entries(POS_ENT).map(([k,[n,q,a,b,c]])=>`<div style="border-top:1px solid var(--line);padding:12px 0"><div class="lbl" style="margin:0 0 4px">${n}</div><b>${q}</b>
+        <div style="color:var(--muted);font-size:12.5px;margin:6px 0 8px">1: ${a} · 3: ${b} · 5: ${c}</div>
+        <div class="chips" style="margin:0" data-ent="${k}">${[1,2,3,4,5].map(i=>`<button type="button" class="chip ${EN.p[k]===i?'on':''}" data-n="${i}">${i}</button>`).join('')}</div></div>`).join('')}
+      <div class="nota" id="pTot">${entResultado(EN.p)}</div>
+      <p style="color:var(--muted);font-size:12.5px;margin:8px 0 0">Los cortes (18 y 15) son un punto de partida, para ajustar con el uso.</p>
+      <div class="lbl">Prueba práctica</div>
+      ${pruebas.length?pruebas.map(p=>`<p><b>${esc(p)}:</b> ${esc(POS_PRUEBA[p])}</p>`).join(''):'<p>Una tarea corta y real del puesto.</p>'}
+      <div class="chips" style="margin:0" id="pPrue">${['Aprobada','No aprobada'].map(x=>`<button type="button" class="chip ${EN.prueba===x?'on':''}" data-x="${x}">${x}</button>`).join('')}</div>
+      <div class="nota">No preguntes por hijos, embarazo, pareja, salud, religión, política ni antecedentes penales.</div>
+      <button class="btnz" id="pEntG" type="button">Guardar entrevista</button></div></div>
     <div class="lbl">Cambiar estado</div>
     <div class="chips" id="pEst">${Object.entries(POS_EST).map(([k,[n]])=>`<button type="button" class="chip ${k===s.estado?'on':''}" data-e="${k}">${n}</button>`).join('')}</div>
     <div class="frm"><label for="pNota">Nota (entrevista, referencias, impresión)</label><textarea id="pNota" placeholder="Ej.: Vino el jueves, buena actitud, experiencia en barra de 2 años."></textarea>
@@ -903,6 +965,20 @@ async function vPosVer(id){
     ${s.notas?`<div class="lbl">Historial</div><div class="sol"><div class="d" style="margin:0">${esc(s.notas)}</div></div>`:''}
     <div style="margin-top:26px;text-align:center"><button class="xbtn" id="pBorrar" style="font-size:13px;text-decoration:underline">Borrar postulante y su CV</button></div>`;
   const recargar=async()=>{ const j=await apiPos('pos_lista'); if(j&&j.ok){ POS_ITEMS=j.items; vPosVer(id); } };
+  ['aPre','aEnt'].forEach(k=>{ const a=$('#'+k); a.firstElementChild.onclick=()=>a.classList.toggle('open'); });
+  $('#pPre').onclick=e=>{ const d=e.target.closest('[data-d]'); if(d){ const v=d.dataset.d; DS.has(v)?DS.delete(v):DS.add(v); d.classList.toggle('on',DS.has(v)); } else pregClick(e,R); };
+  $('#aEnt').addEventListener('click',e=>{
+    const n=e.target.closest('[data-n]'), x=e.target.closest('[data-x]');
+    if(n){ const g=n.parentElement; EN.p[g.dataset.ent]=+n.dataset.n; g.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===n)); $('#pTot').textContent=entResultado(EN.p); }
+    if(x){ EN.prueba=EN.prueba===x.dataset.x?'':x.dataset.x; $('#pPrue').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.x===EN.prueba)); }
+  });
+  const guardarPos=async(b,datos,ok)=>{
+    b.disabled=true;
+    try{ const j=await apiPos('pos_actualizar',Object.assign({id},datos)); toast(j&&j.ok?ok:(j&&j.error)||'No se pudo guardar.'); if(j&&j.ok) await recargar(); }catch(err){ if(err.message!=='sesion') toast('No se pudo conectar.'); }
+    b.disabled=false;
+  };
+  $('#pPreG').onclick=e=>{ e.stopPropagation(); guardarPos(e.currentTarget,{respuestas:R, edad:$('#pEdad').value, disponibilidad:POS_DISPO.filter(d=>DS.has(d))},'Datos guardados.'); };
+  $('#pEntG').onclick=e=>{ e.stopPropagation(); if(!Object.keys(EN.p).length&&!EN.prueba) return toast('Puntuá al menos una pregunta.'); guardarPos(e.currentTarget,{entrevista:EN},'Entrevista guardada.'); };
   $('#pEst').onclick=async e=>{
     const b=e.target.closest('[data-e]'); if(!b||b.dataset.e===s.estado) return;
     const nota=$('#pNota').value.trim(); b.disabled=true;
@@ -936,7 +1012,7 @@ async function vPosVer(id){
 /* --- carga manual --- */
 function vPosNuevo(){
   if(!esAdmin()){ location.hash=''; return; }
-  const F={origen:'bar', puestos:new Set(), dispo:new Set(), archivo:null};
+  const F={origen:'bar', puestos:new Set(), dispo:new Set(), resp:{}, archivo:null};
   $('#view').innerHTML = cabecera('Cargar CV','Queda en el panel como cualquier otro','postulantes') + `
     <div class="frm">
       <span class="fl">Cómo llegó</span>
@@ -948,6 +1024,7 @@ function vPosNuevo(){
       <label for="nIg">Instagram o email (opcional)</label><input type="text" id="nIg">
       <span class="fl">Puestos</span><div class="chips" id="nPue" style="margin:0">${POS_PUESTOS.map(p=>`<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
       <span class="fl">Disponibilidad</span><div class="chips" id="nDis" style="margin:0">${POS_DISPO.map(p=>`<button type="button" class="chip" data-d="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+      <div class="frm" id="nPre">${pregChips({})}</div>
       <label for="nExp">Experiencia / comentario</label><textarea id="nExp"></textarea>
       <div id="nMsg" class="msg"></div>
       <button class="btnz" id="nOk" type="button">Guardar</button>
@@ -958,6 +1035,7 @@ function vPosNuevo(){
     document.querySelectorAll('#nDis .chip').forEach(b=>b.classList.toggle('on',F.dispo.has(b.dataset.d)));
   };
   const tog=(set,v)=>{ set.has(v)?set.delete(v):set.add(v); pintar(); };
+  $('#nPre').onclick=e=>pregClick(e,F.resp);
   $('#nOri').onclick=e=>{ const b=e.target.closest('[data-o]'); if(b){ F.origen=b.dataset.o; pintar(); } };
   $('#nPue').onclick=e=>{ const b=e.target.closest('[data-p]'); if(b) tog(F.puestos,b.dataset.p); };
   $('#nDis').onclick=e=>{ const b=e.target.closest('[data-d]'); if(b) tog(F.dispo,b.dataset.d); };
@@ -972,7 +1050,7 @@ function vPosNuevo(){
     const m=$('#nMsg'), b=$('#nOk'); m.textContent='';
     const nombre=$('#nNom').value.trim(); if(nombre.length<2){ m.textContent='Falta el nombre.'; m.className='msg err'; return; }
     const ig=$('#nIg').value.trim();
-    const d={origen:F.origen, nombre, edad:$('#nEdad').value, telefono:$('#nTel').value, instagram:ig.includes('@')&&ig.includes('.')?'':ig, email:ig.includes('@')&&ig.includes('.')?ig:'', puestos:[...F.puestos], disponibilidad:[...F.dispo], experiencia:$('#nExp').value};
+    const d={origen:F.origen, nombre, edad:$('#nEdad').value, telefono:$('#nTel').value, instagram:ig.includes('@')&&ig.includes('.')?'':ig, email:ig.includes('@')&&ig.includes('.')?ig:'', puestos:[...F.puestos], disponibilidad:[...F.dispo], experiencia:$('#nExp').value, respuestas:F.resp};
     b.disabled=true; b.textContent='GUARDANDO…';
     try{
       if(F.archivo) d.archivo={nombre:F.archivo.nombre, mime:F.archivo.mime, data:await new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.onerror=ko; r.readAsDataURL(F.archivo.blob); })};
