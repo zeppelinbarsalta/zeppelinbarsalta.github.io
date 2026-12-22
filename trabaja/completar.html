@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Completá tu postulación · Zeppelin Bar</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Completá tu postulación · Zeppelin Bar">
+<meta property="og:description" content="Respondé unas preguntas cortas para avanzar con tu postulación.">
+<meta property="og:image" content="https://zeppelin-bar.com/og_imagen.webp">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0A0A;--card:#151515;--card2:#1c1c1c;--line:#2a2a2a;--txt:#f5f0e8;--muted:#9a9280;--zepp:#FF5A00;--bad:#ff453a;--ok:#30d158}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:var(--zepp)}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 40px)}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+.logo{font:400 30px/1 'Bebas Neue',sans-serif;letter-spacing:2px;color:var(--zepp);text-decoration:none}
+.top a.v{font:500 13px Oswald,sans-serif;letter-spacing:1px;color:var(--muted);text-decoration:none;text-transform:uppercase}
+h1{font:400 clamp(44px,12vw,64px)/.95 'Bebas Neue',sans-serif;letter-spacing:1px;margin:0 0 12px}
+h1 span{color:var(--zepp)}
+.lead{color:#cfc8b8;font-size:15.5px;margin:0 0 26px}
+.frm{display:flex;flex-direction:column}
+.fl,.frm label.t{font:600 11.5px Oswald,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:20px 0 7px;display:block}
+.fl em,.frm label.t em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:400;color:#6f6a5f}
+input[type=text],input[type=tel],input[type=email],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:400 16px Inter,sans-serif;padding:12px 13px;width:100%}
+textarea{min-height:96px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--zepp)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row>div{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:500 14px Oswald,sans-serif;letter-spacing:.3px;color:var(--txt);cursor:pointer}
+.chip.on{background:var(--zepp);border-color:var(--zepp);color:#0A0A0A}
+.ay{color:var(--muted);font-size:13px;margin:8px 0 0}
+.file{display:flex;align-items:center;gap:12px;background:var(--card);border:1px dashed #3d3a33;border-radius:12px;padding:16px;cursor:pointer}
+.file:hover{border-color:var(--zepp)}
+.file input{display:none}
+.file svg{flex:none;color:var(--zepp)}
+.file b{display:block;font:500 15px Oswald,sans-serif}
+.file small{color:var(--muted);font-size:12.5px}
+.chk{display:flex;gap:11px;align-items:flex-start;margin:22px 0 0;font-size:13.5px;color:#cfc8b8;cursor:pointer}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--zepp);flex:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.btn{background:var(--zepp);color:#0A0A0A;border:none;border-radius:12px;padding:16px;font:600 17px Oswald,sans-serif;letter-spacing:1.5px;cursor:pointer;width:100%;margin-top:22px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.msg{margin-top:14px;padding:11px 13px;border-radius:10px;font-size:14px;background:#1a0f0f;border:1px solid #4a2020;color:#ffc2bd}
+.msg:empty{display:none}
+.ok{text-align:center;padding:40px 10px}
+.ok .big{font:400 54px/1 'Bebas Neue',sans-serif;color:var(--zepp);letter-spacing:1px}
+.ok p{color:#cfc8b8;font-size:15.5px}
+.foot{margin-top:40px;font-size:12px;color:#6f6a5f;text-align:center;line-height:1.8}
+.foot a{color:#9a9280}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="logo" href="/">ZEPPELIN BAR</a></div>
+  <div id="carga" class="lead">Cargando…</div>
+  <form id="f" class="frm" novalidate hidden>
+    <h1>Hola, <span id="nom"></span></h1>
+    <p class="lead">Gracias por tu interés en trabajar en Zeppelin. Para avanzar con tu postulación, respondé estas preguntas.</p>
+    <div id="bEdad" hidden><label class="t" for="edad">Edad</label><input type="number" id="edad" inputmode="numeric" min="18" max="80"></div>
+    <div id="bDispo" hidden><span class="fl">¿Qué noches podés trabajar? <em>(podés elegir varias)</em></span><div class="chips" id="dispo"></div></div>
+    <p class="ay" style="margin-top:14px">Los jueves cerramos a las 3; viernes, sábados y vísperas de feriado, a las 5.</p>
+    <div id="preg"></div>
+    <label class="chk"><input type="checkbox" id="ok"><span>Autorizo a Zeppbar SRL a guardar mis datos y mi CV solo para procesos de selección de personal de Zeppelin Bar. Puedo pedir que los borren cuando quiera escribiendo al WhatsApp del bar. <a href="/politica-de-privacidad.html" target="_blank">Política de privacidad</a>.</span></label>
+    <div class="msg" id="msg"></div>
+    <button class="btn" id="btn" type="submit">ENVIAR</button>
+  </form>
+  <div class="ok" id="fin" hidden><div class="big" id="finT"></div><p id="finP"></p></div>
+  <div class="foot">Zeppelin Bar · 25 de Mayo 340, Salta Capital · Desde 2001</div>
+</div>
+<script>
+const POS_URL='https://script.google.com/macros/s/AKfycbwPtjtElHz5VUL9QR6QZKEqCoGpQBRbHg9ut58gSssbsSyc8mO2Tdc3pSGavYG_CQZyTw/exec';
+const DISPO=['Jueves','Viernes','Sábados','Vísperas de feriado'];
+const PREG={
+  cierre:['¿Hasta qué hora podés quedarte?',['Hasta el cierre','Hasta las 3','Más temprano']],
+  carnet:['¿Tenés carnet de manipulador de alimentos?',['Vigente','Lo puedo tramitar','No lo tramitaría']],
+  vuelta:['¿Tenés cómo volver a tu casa de madrugada?',['Sí','Todavía no']],
+  exp:['¿Cuánta experiencia tenés en ese puesto?',['Sin experiencia','Menos de 1 año','1 a 3 años','Más de 3 años']],
+  inicio:['¿Cuándo podrías empezar?',['Ya','En 15 días','En un mes o más']]
+};
+const $=s=>document.querySelector(s), t=location.hash.slice(1), S={resp:{}, dispo:new Set()};
+let F=null;
+const api=d=>fetch(POS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({t},d))}).then(r=>r.json());
+function fin(a,b){ $('#carga').hidden=true; $('#f').hidden=true; $('#finT').textContent=a; $('#finP').textContent=b; $('#fin').hidden=false; scrollTo(0,0); }
+const GRACIAS=['¡Gracias!','Recibimos tus datos. Si tu perfil se ajusta a lo que buscamos, te contactamos por WhatsApp.'];
+(async()=>{
+  let j; try{ j=await api({action:'completar_ver'}); }catch(e){ return fin('Sin conexión','No pudimos cargar la página. Revisá tu internet y volvé a abrir el link.'); }
+  if(!j.ok) return fin('Link no disponible', j.error||'Escribinos por WhatsApp y te mandamos uno nuevo.');
+  F=j.faltan;
+  if(!F.edad&&!F.disponibilidad&&!F.preguntas.length) return fin(...GRACIAS);
+  $('#nom').textContent=j.nombre; $('#bEdad').hidden=!F.edad; $('#bDispo').hidden=!F.disponibilidad;
+  $('#dispo').innerHTML=DISPO.map(d=>`<button type="button" class="chip" data-v="${d}">${d}</button>`).join('');
+  $('#preg').innerHTML=F.preguntas.filter(k=>PREG[k]).map(k=>`<span class="fl">${PREG[k][0]}</span><div class="chips" data-k="${k}">${PREG[k][1].map(o=>`<button type="button" class="chip" data-v="${o}">${o}</button>`).join('')}</div>`).join('');
+  $('#carga').hidden=true; $('#f').hidden=false;
+})();
+$('#dispo').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; const v=b.dataset.v; S.dispo.has(v)?S.dispo.delete(v):S.dispo.add(v); b.classList.toggle('on',S.dispo.has(v)); };
+$('#preg').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; const g=b.parentElement; S.resp[g.dataset.k]=b.dataset.v; g.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b)); };
+$('#f').onsubmit=async e=>{
+  e.preventDefault(); const m=$('#msg'), b=$('#btn'); m.textContent='';
+  if(F.edad&&!(+$('#edad').value>=18)) return m.textContent='Para trabajar en Zeppelin tenés que ser mayor de 18 años.';
+  if(F.disponibilidad&&!S.dispo.size) return m.textContent='Contanos qué noches podés trabajar.';
+  const k=F.preguntas.find(k=>PREG[k]&&!S.resp[k]); if(k) return m.textContent='Te falta responder: '+PREG[k][0];
+  if(!$('#ok').checked) return m.textContent='Tenés que aceptar el uso de tus datos para poder enviarla.';
+  b.disabled=true; b.textContent='ENVIANDO…';
+  try{ const j=await api({action:'completar',edad:$('#edad').value,disponibilidad:[...S.dispo],respuestas:S.resp,consentimiento:true}); if(j.ok) return fin(...GRACIAS); m.textContent=j.error||'No se pudo enviar. Probá de nuevo.'; }
+  catch(err){ m.textContent='No se pudo conectar. Revisá tu internet y probá de nuevo.'; }
+  b.disabled=false; b.textContent='ENVIAR';
+};
+</script>
+</body>
+</html>
