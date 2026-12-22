@@ -39,6 +39,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--zepp)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:500 14px Oswald,sans-serif;letter-spacing:.3px;color:var(--txt);cursor:pointer}
 .chip.on{background:var(--zepp);border-color:var(--zepp);color:#0A0A0A}
+.ay{color:var(--muted);font-size:13px;margin:8px 0 0}
 .file{display:flex;align-items:center;gap:12px;background:var(--card);border:1px dashed #3d3a33;border-radius:12px;padding:16px;cursor:pointer}
 .file:hover{border-color:var(--zepp)}
 .file input{display:none}
@@ -87,6 +88,9 @@ input:focus,textarea:focus{outline:none;border-color:var(--zepp)}
 
       <span class="fl">¿Qué noches podés trabajar?</span>
       <div class="chips" id="dispo"></div>
+      <p class="ay">Los jueves cerramos a las 3; viernes, sábados y vísperas de feriado, a las 5.</p>
+
+      <div id="preg"></div>
 
       <label class="t" for="exp">Tu experiencia</label>
       <textarea id="exp" placeholder="Dónde trabajaste, cuánto tiempo y qué hacías. Si no tenés experiencia, contanos por qué te interesa trabajar en Zeppelin."></textarea>
@@ -120,9 +124,16 @@ input:focus,textarea:focus{outline:none;border-color:var(--zepp)}
 const POS_URL='https://script.google.com/macros/s/AKfycbwPtjtElHz5VUL9QR6QZKEqCoGpQBRbHg9ut58gSssbsSyc8mO2Tdc3pSGavYG_CQZyTw/exec'; // URL /exec del Apps Script "Zeppelin Postulantes"
 const PUESTOS=['Barra','Mozo/a','Cocina','Caja','Recepción','Seguridad','Limpieza','Bachero/a','DJ / Técnica','Otro'];
 const DISPO=['Jueves','Viernes','Sábados','Vísperas de feriado'];
+const PREG={
+  cierre:['¿Hasta qué hora podés quedarte?',['Hasta el cierre','Hasta las 3','Más temprano']],
+  carnet:['¿Tenés carnet de manipulador de alimentos?',['Vigente','Lo puedo tramitar','No lo tramitaría']],
+  vuelta:['¿Tenés cómo volver a tu casa de madrugada?',['Sí','Todavía no']],
+  exp:['¿Cuánta experiencia tenés en ese puesto?',['Sin experiencia','Menos de 1 año','1 a 3 años','Más de 3 años']],
+  inicio:['¿Cuándo podrías empezar?',['Ya','En 15 días','En un mes o más']]
+};
 const MAX=10*1024*1024;
 const $=s=>document.querySelector(s);
-const S={puestos:new Set(), dispo:new Set(), archivo:null};
+const S={puestos:new Set(), dispo:new Set(), resp:{}, archivo:null};
 
 function chips(box, lista, set){
   box.innerHTML=lista.map(p=>`<button type="button" class="chip" data-v="${p}">${p}</button>`).join('');
@@ -130,6 +141,8 @@ function chips(box, lista, set){
 }
 chips($('#puestos'), PUESTOS, S.puestos);
 chips($('#dispo'), DISPO, S.dispo);
+$('#preg').innerHTML=Object.entries(PREG).map(([k,[q,ops]])=>`<span class="fl">${q}</span><div class="chips" data-k="${k}">${ops.map(o=>`<button type="button" class="chip" data-v="${o}">${o}</button>`).join('')}</div>`).join('');
+$('#preg').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return; const g=b.parentElement; S.resp[g.dataset.k]=b.dataset.v; g.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b)); };
 
 const leerB64=blob=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]); r.onerror=ko; r.readAsDataURL(blob); });
 async function achicarImagen(file){
@@ -159,7 +172,7 @@ $('#f').addEventListener('submit', async ev=>{
     action:'postular', web:$('#web').value,
     nombre:$('#nombre').value.trim(), edad:$('#edad').value, telefono:$('#tel').value.trim(),
     email:$('#email').value.trim(), instagram:$('#ig').value.trim(),
-    puestos:[...S.puestos], disponibilidad:[...S.dispo], experiencia:$('#exp').value.trim(),
+    puestos:[...S.puestos], disponibilidad:[...S.dispo], experiencia:$('#exp').value.trim(), respuestas:S.resp,
     consentimiento:$('#ok').checked
   };
   if(d.nombre.length<3) return m.textContent='Completá tu nombre y apellido.';
@@ -167,6 +180,7 @@ $('#f').addEventListener('submit', async ev=>{
   if(d.telefono.replace(/\D/g,'').length<8) return m.textContent='Revisá el número de WhatsApp.';
   if(!d.puestos.length) return m.textContent='Elegí al menos un puesto.';
   if(!d.disponibilidad.length) return m.textContent='Contanos qué noches podés trabajar.';
+  const falta=Object.keys(PREG).find(k=>!S.resp[k]); if(falta) return m.textContent='Te falta responder: '+PREG[falta][0];
   if(!d.consentimiento) return m.textContent='Tenés que aceptar el uso de tus datos para poder enviarla.';
   if(!POS_URL) return m.textContent='El formulario todavía no está activo. Escribinos por WhatsApp al +54 9 387 545-8204.';
   b.disabled=true; b.textContent='ENVIANDO…';
