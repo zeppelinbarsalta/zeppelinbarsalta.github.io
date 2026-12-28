@@ -430,12 +430,12 @@ function productCard(p, area){
   return `<div class="card ${area} ${open?'open':''}">
     <div class="chead" onclick="toggle('${p.id}')">
       <span class="caret">▶</span>
-      <div class="cname">${p.name}<small>${lines.length} ingrediente${lines.length!==1?'s':''}</small></div>
+      <div class="cname">${p.name}<small>${lines.length} ingrediente${lines.length!==1?'s':''}${costoViejo(p.id)}</small></div>
       <div class="metric"><div class="v num">${cost>0?fmt.format(cost):'—'}</div><div class="l">costo</div></div>
       <div class="metric"><div class="v num ${fcClass(fc)}">${fc!=null?Math.round(fc)+'%':'—'}</div><div class="l">food cost</div></div>
     </div>
     <div class="cbody">
-      <div class="priceline">Precio de venta <input class="num" type="number" inputmode="decimal" value="${p.price??''}" onchange="setPrice('${p.id}',this.value)"> 
+      <div class="priceline">Precio de venta <input class="num" type="number" inputmode="decimal" value="${p.price??''}" onchange="setPrice('${p.id}',this.value)"> ${p.priceAt?fechaTxt(p.priceAt):''}
         <span style="margin-left:auto">Margen <b class="num" style="color:${marg>=0?'var(--green)':'var(--red)'}">${fmt.format(marg)}</b></span></div>
       <table class="lines"><thead><tr><th>Ingrediente</th><th>Cant.</th><th>Un.</th><th class="r">$/u</th><th class="r">Costo</th><th></th></tr></thead><tbody>
       ${lines.map(r=>{const ing=ingById(r.ingredientId);const uc=unitCost(ing);const lc=(+r.qty||0)*uc;
@@ -478,7 +478,7 @@ function fillPromos(list){
       const cost=+p.manualCost||0, price=+p.price||0, marg=price-cost, fc=price>0&&cost>0?cost/price*100:null;
       return `<div class="card promo">
         <div class="chead" style="cursor:default">
-          <div class="cname">${p.name}<small>${p.composition||''}</small></div>
+          <div class="cname">${p.name}<small>${p.composition||''}${+p.manualCost>0?` · costo ${fechaTxt(p.costAt)}`:''}${p.priceAt?` · precio ${fechaTxt(p.priceAt)}`:''}</small></div>
           <div class="metric"><div class="v num ${fcClass(fc)}">${fc!=null?Math.round(fc)+'%':'—'}</div><div class="l">food cost</div></div>
         </div>
         <div class="cbody" style="display:block">
@@ -509,13 +509,13 @@ function fillIngredients(list){
   let items=state.ingredients.filter(i=>i.name.toLowerCase().includes(q)||(i.categoria||'').toLowerCase().includes(q));
   if(!items.length){ list.innerHTML=`<div class="empty">Sin ingredientes.</div>`; return; }
   const mode=ui.sortIng||'name', byName=(a,b)=>a.name.localeCompare(b.name);
-  const sorters={name:byName,categoria:(a,b)=>(a.categoria||'\uffff').localeCompare(b.categoria||'\uffff')||byName(a,b),area:(a,b)=>a.area.localeCompare(b.area)||byName(a,b)};
+  const sorters={name:byName,categoria:(a,b)=>(a.categoria||'\uffff').localeCompare(b.categoria||'\uffff')||byName(a,b),area:(a,b)=>a.area.localeCompare(b.area)||byName(a,b),fecha:(a,b)=>{ const k=i=>(i.kind==='prep'||i.noCost||!(+i.buyPrice>0))?'9':(i.costAt||'0'); return k(a).localeCompare(k(b))||byName(a,b); }};
   items=items.slice().sort(sorters[mode]||byName);
   const keyFn = mode==='categoria'?(i=>i.categoria):mode==='area'?(i=>i.area):null;
-  list.innerHTML = `<div class="hint">Cargá precio de compra y tamaño (en la unidad base). La <b style="color:#ffd23f">merma %</b> es el desperdicio del ingrediente (cáscara, recorte, derrame): encarece el costo real. Típico: bebidas embotelladas 0% · destilados servidos 2-5% · cítricos y verdura 15-40% · cortes de carne 10-25%. El costo por unidad ya la incluye.</div>`
-    + sortControl('ing', mode, [['name','Nombre (A-Z)'],['categoria','Categoría'],['area','Área']])
-    + `<datalist id="catlist">${catOptions()}</datalist><table class="itable"><thead><tr><th>Ingrediente</th><th>Área</th><th>Categoría</th><th>Un.</th><th class="r">Precio compra</th><th class="r">Tamaño</th><th class="r">Merma %</th><th class="r">$/u real</th><th></th></tr></thead><tbody>`
-    + renderRows(items, keyFn, 9, ingRow)
+  list.innerHTML = `<div class="hint">Cargá precio de compra y tamaño (en la unidad base). La <b style="color:#ffd23f">merma %</b> es el desperdicio del ingrediente (cáscara, recorte, derrame): encarece el costo real. Típico: bebidas embotelladas 0% · destilados servidos 2-5% · cítricos y verdura 15-40% · cortes de carne 10-25%. El costo por unidad ya la incluye.<br><b>Actualizado</b> es la fecha del último precio de compra: verde hasta 30 días, amarillo hasta 60, rojo más de 60. Si el precio sigue igual, tocá la fecha para confirmarlo hoy.</div>`
+    + sortControl('ing', mode, [['name','Nombre (A-Z)'],['fecha','Más desactualizados primero'],['categoria','Categoría'],['area','Área']])
+    + `<datalist id="catlist">${catOptions()}</datalist><table class="itable"><thead><tr><th>Ingrediente</th><th>Área</th><th>Categoría</th><th>Un.</th><th class="r">Precio compra</th><th class="r">Tamaño</th><th class="r">Merma %</th><th class="r">$/u real</th><th class="r">Actualizado</th><th></th></tr></thead><tbody>`
+    + renderRows(items, keyFn, 10, ingRow)
     + `</tbody></table>`;
 }
 function ingRow(i){ const uc=unitCost(i); const prep=i.kind==='prep';
@@ -529,6 +529,7 @@ function ingRow(i){ const uc=unitCost(i); const prep=i.kind==='prep';
          <td class="r"><input class="num" type="number" inputmode="decimal" value="${i.buySize??''}" placeholder="0" onchange="setIngNum('${i.id}','buySize',this.value,this)"></td>`}
     <td class="r"><input class="num" type="number" inputmode="decimal" value="${i.merma??''}" placeholder="0" onchange="setIngNum('${i.id}','merma',this.value,this)" style="width:58px"></td>
     <td class="r num" style="color:${uc>0?'var(--text)':'var(--muted)'}"><label style="display:inline-flex;align-items:center;gap:5px;justify-content:flex-end;cursor:pointer" title="Sin costo: cuenta para stock pero no suma al costo del producto (ej. cristalería)"><input type="checkbox" ${i.noCost?'checked':''} onchange="setNoCost('${i.id}',this.checked)" style="accent-color:#c77dff;width:14px;height:14px">${i.noCost?'<span class="ucell" style="font-size:11px">sin costo</span>':(uc>0?fmt2.format(uc):'—')}</label></td>
+    <td class="r">${fechaCosto(i)}</td>
     <td><button class="del" onclick="delIngredient('${i.id}')">✕</button></td></tr>`;
 }
 
@@ -978,10 +979,25 @@ function renderResumen(m){
 
 /* ---------- mutations ---------- */
 function toggle(id){ ui.open[id]=!ui.open[id]; render(); }
-function setPrice(id,v){ prodById(id).price = v===''?null:+v; save(); render(); }
-function setManual(id,v){ prodById(id).manualCost = v===''?null:+v; save(); render(); }
+function setPrice(id,v){ const p=prodById(id); p.price = v===''?null:+v; p.priceAt = v===''?null:hoyISO(); save(); render(); }
+function setManual(id,v){ const p=prodById(id); p.manualCost = v===''?null:+v; p.costAt = v===''?null:hoyISO(); save(); render(); }
+/* ---- fecha de actualización de costos y precios (AAAA-MM-DD) ---- */
+function hoyISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function diasDesde(f){ const a=(f||'').split('-').map(Number), h=new Date(); return a.length===3 ? Math.round((Date.UTC(h.getFullYear(),h.getMonth(),h.getDate())-Date.UTC(a[0],a[1]-1,a[2]))/86400000) : null; }
+function fechaCorta(f){ const a=(f||'').split('-'); return a.length===3 ? a[2]+'/'+a[1]+'/'+a[0].slice(2) : 'sin fecha'; }
+function fechaColor(f){ const d=diasDesde(f); return d==null?'var(--muted)':d<=30?'var(--green)':d<=60?'#ffd23f':'var(--red)'; }
+function fechaTxt(f){ return `<span class="num" style="font-size:12px;white-space:nowrap;color:${fechaColor(f)}">${fechaCorta(f)}</span>`; }
+function fechaCosto(i){ if(i.kind==='prep'||i.noCost||!(+i.buyPrice>0)) return '<span class="ucell">—</span>';
+  return `<button onclick="confirmarCosto('${i.id}',this)" title="Tocá si el precio sigue vigente: queda con fecha de hoy" style="background:none;border:none;padding:4px;cursor:pointer">${fechaTxt(i.costAt)} <span class="ucell">✓</span></button>`; }
+function confirmarCosto(id,el){ const i=ingById(id); if(!i) return; i.costAt=hoyISO(); save(); const c=el&&el.closest?el.closest('td'):null; if(c) c.innerHTML=fechaCosto(i); toast('Costo confirmado con fecha de hoy'); }
+/* insumos con precio que entran en un producto, abriendo los elaborados */
+function insumosDe(pid,path){ path=path||[]; let out=[]; if(path.indexOf(pid)>=0) return out; const np=path.concat(pid);
+  recipesOf(pid).forEach(r=>{ const i=ingById(r.ingredientId); if(!i||i.noCost) return; if(i.kind==='prep') out=out.concat(insumosDe(i.id,np)); else if(+i.buyPrice>0) out.push(i); }); return out; }
+function costoViejo(pid){ const l=insumosDe(pid); if(!l.length) return ''; const sin=l.filter(i=>!i.costAt); const con=l.filter(i=>i.costAt).sort((a,b)=>a.costAt.localeCompare(b.costAt));
+  const n=new Set(sin.map(i=>i.id)).size;
+  return ' · '+(con.length?`costo más viejo ${fechaTxt(con[0].costAt)}`:'')+(con.length&&n?', ':'')+(n?`${n} sin fecha`:''); }
 function setQty(rid,v){ const r=state.recipes.find(x=>x.id===rid); r.qty = v===''?null:+v; save(); render(); }
-function setIng(id,f,v){ const i=ingById(id); const strF=(f==='unit'||f==='proveedor'||f==='buyUnit'||f==='categoria'||f==='name'); if(f==='name'&&!(''+v).trim()) return; i[f] = strF? v : (v===''?null:+v); save(); render(); }
+function setIng(id,f,v){ const i=ingById(id); const strF=(f==='unit'||f==='proveedor'||f==='buyUnit'||f==='categoria'||f==='name'); if(f==='name'&&!(''+v).trim()) return; i[f] = strF? v : (v===''?null:+v); if(f==='buyPrice') i.costAt = v===''?null:hoyISO(); save(); render(); }
 
 /* Carga rápida: actualiza SOLO la fila editada, sin redibujar toda la tabla (evita perder lo cargado). La subida a la nube se agrupa. */
 function setStockVal(id, field, val, el){
@@ -1008,9 +1024,11 @@ function updateStockRow(i, el){
 function setIngNum(id, field, val, el){
   const i=ingById(id); if(!i) return;
   i[field] = (val===''? null : +val);
+  if(field==='buyPrice') i.costAt = val===''?null:hoyISO();
   save();
   const tr = el && el.closest ? el.closest('tr') : null;
-  if(tr && tr.children.length>=9 && !i.noCost){ const uc=unitCost(i); const cell=tr.children[7]; cell.style.color = uc>0?'var(--text)':'var(--muted)'; cell.textContent = uc>0?fmt2.format(uc):'—'; }
+  if(tr && tr.children.length>=10 && field==='buyPrice') tr.children[8].innerHTML=fechaCosto(i);
+  if(tr && tr.children.length>=10 && !i.noCost){ const uc=unitCost(i); const cell=tr.children[7]; cell.style.color = uc>0?'var(--text)':'var(--muted)'; cell.textContent = uc>0?fmt2.format(uc):'—'; }
 }
 function setNoCost(id,on){ const i=ingById(id); if(i){ i.noCost=!!on; save(); render(); } }
 function pickImg(id){
@@ -1068,7 +1086,7 @@ function saveProduct(area){
   if(!name){ toast('Poné un nombre'); return; }
   const cat=document.getElementById('f_cat').value.trim()||(area==='barra'?'Barra':'Cocina');
   const price=document.getElementById('f_price').value;
-  const p={id:newId('p'),name,area,category:cat,price:price===''?null:+price};
+  const p={id:newId('p'),name,area,category:cat,price:price===''?null:+price,priceAt:price===''?null:hoyISO()};
   state.products.push(p); ui.open[p.id]=true; save(); closeModal(); render();
   toast('Producto agregado');
 }
@@ -1088,7 +1106,8 @@ function savePromo(){
   state.products.push({id:newId('p'),name,area:'promo',category:'🔥 Promos',
     composition:document.getElementById('f_comp').value.trim(),
     manualCost:document.getElementById('f_cost').value===''?null:+document.getElementById('f_cost').value,
-    price:document.getElementById('f_price').value===''?null:+document.getElementById('f_price').value});
+    price:document.getElementById('f_price').value===''?null:+document.getElementById('f_price').value,
+    costAt:document.getElementById('f_cost').value===''?null:hoyISO(), priceAt:document.getElementById('f_price').value===''?null:hoyISO()});
   save(); closeModal(); render(); toast('Promo agregada');
 }
 
@@ -1118,6 +1137,7 @@ function saveIngredient(){
     buySize:document.getElementById('f_size').value===''?null:+document.getElementById('f_size').value,
     merma:document.getElementById('f_merma').value===''?null:+document.getElementById('f_merma').value,
     proveedorId:document.getElementById('f_prov').value||null,proveedor:null,stockPiso:null,stockZ:null,stockD:null,reposicion:null,kind:'buy',yield:null};
+  if(i.buyPrice!=null) i.costAt=hoyISO();
   state.ingredients.push(i); save(); closeModal();
   if(window._ingCb){ const cb=window._ingCb; window._ingCb=null; cb(i.id); } else render();
   toast('Ingrediente agregado');
@@ -1172,7 +1192,7 @@ async function doRestore(row){
 /* ---------- data io ---------- */
 function exportXlsx(){
   const wb=XLSX.utils.book_new();
-  const ing=state.ingredients.map(i=>{const tot=(+i.stockZ||0)+(+i.stockD||0); return {Ingrediente:i.name,Área:i.area,Categoría:i.categoria||'',Tipo:(i.kind==='prep'?'elaborado':'comprado'),Proveedor:supplierName(i),Unidad:i.unit,'Precio compra':i.buyPrice||'','Tamaño compra':i.buySize||'','Unidad compra':i.buyUnit||'','Rinde':i.yield||'','Merma %':i.merma||'','Costo unit. (real)':unitCost(i)||'','Stock de piso':i.stockPiso||'','Stock Zeppelin':i.stockZ||'','Stock Depósito':i.stockD||'','Stock total':tot||'','Piso - Total':(i.stockPiso!=null&&i.stockPiso!=='')?((+i.stockPiso)-tot):'','Reposición':i.reposicion||''};});
+  const ing=state.ingredients.map(i=>{const tot=(+i.stockZ||0)+(+i.stockD||0); return {Ingrediente:i.name,Área:i.area,Categoría:i.categoria||'',Tipo:(i.kind==='prep'?'elaborado':'comprado'),Proveedor:supplierName(i),Unidad:i.unit,'Precio compra':i.buyPrice||'','Costo actualizado':i.costAt||'','Tamaño compra':i.buySize||'','Unidad compra':i.buyUnit||'','Rinde':i.yield||'','Merma %':i.merma||'','Costo unit. (real)':unitCost(i)||'','Stock de piso':i.stockPiso||'','Stock Zeppelin':i.stockZ||'','Stock Depósito':i.stockD||'','Stock total':tot||'','Piso - Total':(i.stockPiso!=null&&i.stockPiso!=='')?((+i.stockPiso)-tot):'','Reposición':i.reposicion||''};});
   const provs=state.suppliers.map(s=>({Proveedor:s.name,'WhatsApp/Tel':s.phone||'',Contacto:s.contact||'',Notas:s.notes||''}));
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ing),'Ingredientes');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(provs.length?provs:[{}]),'Proveedores');
