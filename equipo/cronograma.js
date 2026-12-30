@@ -212,6 +212,10 @@ function cronArmarStaff(){
       const prev = pStaff.find(p => p.id === String(s.id)) || {};
       return {id: String(s.id), name: s.name || prev.name || '', role: s.role || prev.role || '', dni: s.dni || prev.dni || '', jornal: Number(s.jornal) || 0};
     });
+    // una persona = un DNI: si el código cambió en la Caja, sus días pasan al código actual
+    const porDni = {}, pasar = (de, a) => { if(CRON.dias[de]){ CRON.dias[a] = [...new Set((CRON.dias[a] || []).concat(CRON.dias[de]))]; delete CRON.dias[de]; } };
+    lista = lista.filter(s => { const d = cronDig(s.dni); if(!d) return true; if(porDni[d]){ if(!porDni[d].jornal) porDni[d].jornal = s.jornal; pasar(s.id, porDni[d].id); return false; } porDni[d] = s; return true; });
+    pStaff.forEach(p => { const x = porDni[cronDig(p.dni)]; if(x && x.id !== p.id){ if(!x.jornal) x.jornal = Number(p.jornal) || 0; pasar(p.id, x.id); } });
     // quien ya no está en la Caja pero tiene días cargados en este mes, se mantiene
     pStaff.forEach(p => { if(!lista.some(x => x.id === p.id) && (CRON.dias[p.id] || []).length) lista.push(Object.assign({}, p)); });
   } else {
