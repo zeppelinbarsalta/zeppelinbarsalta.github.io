@@ -1,7 +1,7 @@
 /* Aviso de horarios de fiestas 2026 · Zeppelin Bar
-   Se oculta solo el 1/1/2027 a las 05:00 (hora de Salta) y muestra solo los días que no pasaron. */
+   Se oculta solo el 2/1/2027 a las 20:30 (hora de Salta) y muestra solo los días que no pasaron. */
 (function () {
-  var FIN = Date.parse('2027-01-01T05:00:00-03:00');
+  var FIN = Date.parse('2027-01-02T20:30:00-03:00');
   if (Date.now() >= FIN) return;
 
   // [fecha, cierre (null = cerrado)]. Abre siempre 20:30.
@@ -10,15 +10,15 @@
     ['2026-12-25', '05:00'], ['2026-12-26', '05:00'],
     ['2026-12-27', '03:00'], ['2026-12-28', '03:00'],
     ['2026-12-29', '03:00'], ['2026-12-30', '05:00'],
-    ['2026-12-31', null]
+    ['2026-12-31', null], ['2027-01-01', null]
   ];
 
   var p = location.pathname;
   var L = p.indexOf('/en/') === 0 ? 'en' : (p.indexOf('/pt/') === 0 ? 'pt' : 'es');
   var T = {
-    es: { tit: 'Horarios de las fiestas', dias: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], cer: 'Cerrado', luego: 'Desde el vie 1/1, horario habitual.', x: 'Cerrar aviso' },
-    en: { tit: 'Holiday opening hours', dias: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], cer: 'Closed', luego: 'From Fri Jan 1, regular hours.', x: 'Close notice' },
-    pt: { tit: 'Horários das festas', dias: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], cer: 'Fechado', luego: 'A partir de sex 1/1, horário normal.', x: 'Fechar aviso' }
+    es: { tit: 'Horarios de las fiestas', dias: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], cer: 'Cerrado', luego: 'Volvemos el sáb 2/1 a las 20:30.', x: 'Cerrar aviso' },
+    en: { tit: 'Holiday opening hours', dias: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], cer: 'Closed', luego: 'We reopen Sat Jan 2 at 8:30 pm.', x: 'Close notice' },
+    pt: { tit: 'Horários das festas', dias: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], cer: 'Fechado', luego: 'Voltamos no sáb 2/1 às 20:30.', x: 'Fechar aviso' }
   }[L];
 
   // Un día deja de mostrarse cuando termina su noche (06:00 del día siguiente)
@@ -27,7 +27,7 @@
     return Date.parse(d[0] + 'T06:00:00-03:00') + 864e5 > ahora;
   }).map(function (d) {
     var f = new Date(d[0] + 'T12:00:00-03:00');
-    var et = T.dias[f.getUTCDay()] + ' ' + f.getUTCDate() + '/12';
+    var et = T.dias[f.getUTCDay()] + ' ' + f.getUTCDate() + '/' + (f.getUTCMonth() + 1);
     return '<span class="zf-i' + (d[1] ? '' : ' zf-c') + '"><b>' + et + '</b> ' +
       (d[1] ? '20:30–' + d[1] : T.cer) + '</span>';
   });
